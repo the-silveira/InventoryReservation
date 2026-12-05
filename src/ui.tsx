@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import QRCode from 'qrcode'
+import { Link, useLocation } from 'react-router-dom'
 import {
   formatDate,
+  isOverdue,
+  reservationDates,
   statusLabel,
   supabase,
   todayISO,
@@ -164,96 +167,182 @@ const dayMonth = (iso: string) => ({
   month: monthName.format(new Date(`${iso}T00:00:00Z`)).replace('.', ''),
 })
 
-/** Uma reserva no backoffice, com os botões do estado atual. */
-export function ReservationCard({
-  reservation: r,
-  onChange,
-}: {
-  reservation: Reservation
-  onChange: () => void
-}) {
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+type Props = { reservation: Reservation; onChange: () => void }
+
+/** Botões do estado atual. Aprovar pede as datas de entrega e de devolução. */
+export function ReservationActions({ reservation: r, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const overdue = r.status === 'picked_up' && r.end_date < todayISO()
-  const from = dayMonth(r.start_date)
-  const to = dayMonth(r.end_date)
+  const [approving, setApproving] = useState(false)
 
-  async function move(next: Status, label: string, danger?: boolean) {
-    if (danger && !window.confirm(`${label} a reserva "${r.name}" de ${r.requester_name}?`)) return
+  async function save(changes: Partial<Reservation>) {
     setBusy(true)
     setError('')
     // O filtro pelo estado evita pisar uma alteração feita por outra pessoa.
     const { data, error } = await supabase
       .from('reservations')
-      .update({ status: next })
+      .update(changes)
       .eq('id', r.id)
       .eq('status', r.status)
       .select('id')
     setBusy(false)
     if (error) setError(error.message)
     else if (!data?.length) setError('A reserva já tinha sido alterada. Atualize a página.')
-    else onChange()
+    else {
+      setApproving(false)
+      onChange()
+    }
   }
+
+  function choose(next: Status, label: string, danger?: boolean) {
+    if (next === 'approved') {
+      setError('')
+      return setApproving(true)
+    }
+    if (danger && !window.confirm(`${label} a reserva "${r.name}" de ${r.requester_name}?`)) return
+    save({ status: next })
+  }
+
+  const available = actions[r.status]
+  if (!available) return null
+
+  return (
+    <div className="actions">
+      <ErrorBox message={error} />
+      {approving && r.status === 'pending' ? (
+        <ApproveForm
+          reservation={r}
+          busy={busy}
+          onCancel={() => setApproving(false)}
+          onConfirm={(pickup_date, return_date) =>
+            save({ status: 'approved', pickup_date, return_date })
+          }
+        />
+      ) : (
+        <div className="row">
+          {available.map((a) => (
+            <button
+              key={a.to}
+              className={`btn btn-sm ${a.danger ? 'btn-danger' : 'btn-primary'}`}
+              disabled={busy}
+              onClick={() => choose(a.to, a.label, a.danger)}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ApproveForm({
+  reservation: r,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  reservation: Reservation
+  busy: boolean
+  onConfirm: (pickup: string, back: string) => void
+  onCancel: () => void
+}) {
+  const today = todayISO()
+  // Partem das datas pedidas, nunca no passado.
+  const firstPickup = r.start_date > today ? r.start_date : today
+  const [pickup, setPickup] = useState(firstPickup)
+  const [back, setBack] = useState(r.end_date > firstPickup ? r.end_date : firstPickup)
+
+  return (
+    <form
+      className="approve"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onConfirm(pickup, back)
+      }}
+    >
+      <label>
+        Data de entrega
+        <input
+          type="date"
+          required
+          autoFocus
+          min={today}
+          value={pickup}
+          onChange={(e) => {
+            setPickup(e.target.value)
+            if (back < e.target.value) setBack(e.target.value)
+          }}
+        />
+      </label>
+      <label>
+        Data de devolução
+        <input type="date" required min={pickup} value={back} onChange={(e) => setBack(e.target.value)} />
+      </label>
+      <div className="row">
+        <button type="button" className="btn btn-sm" onClick={onCancel}>
+          Voltar
+        </button>
+        <button className="btn btn-sm btn-primary" disabled={busy}>
+          {busy ? 'A aprovar…' : 'Confirmar aprovação'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Resumo de uma reserva no backoffice; clicar abre todo o material. */
+export function ReservationCard({ reservation: r, onChange }: Props) {
+  const { pathname, search } = useLocation()
+  const dates = reservationDates(r)
+  const from = dayMonth(dates.from)
+  const to = dayMonth(dates.to)
+  const units = r.items.reduce((sum, i) => sum + i.quantity, 0)
+  const names = r.items.map((i) => i.material?.name ?? 'Material')
 
   return (
     <article className="card reservation">
       <div
         className="dateblock"
         role="img"
-        aria-label={`De ${formatDate(r.start_date)} a ${formatDate(r.end_date)}`}
+        aria-label={`De ${formatDate(dates.from)} a ${formatDate(dates.to)}`}
       >
         <strong>{from.day}</strong>
         <span>{from.month}</span>
-        <small>
-          {r.start_date === r.end_date ? 'um dia' : `até ${to.day} ${to.month}`}
-        </small>
+        <small>{dates.from === dates.to ? 'um dia' : `até ${to.day} ${to.month}`}</small>
       </div>
 
       <div className="reservation-info">
-        <h3>{r.name}</h3>
+        <h3>
+          <Link
+            to={`/admin/reservas/${r.id}`}
+            state={{ from: pathname + search }}
+            className="reservation-link"
+          >
+            {r.name}
+          </Link>
+        </h3>
         <p>
           <strong>{r.requester_name}</strong>
         </p>
-        <p className="muted">
-          <a href={`mailto:${r.requester_email}`}>{r.requester_email}</a>
-          {r.requester_phone && (
-            <>
-              {' · '}
-              <span className="nowrap">{r.requester_phone}</span>
-            </>
-          )}
+        <p>
+          {plural(r.items.length, 'material', 'materiais')} · {plural(units, 'unidade', 'unidades')}
         </p>
-        <ItemList
-          items={r.items.map((i) => ({
-            quantity: i.quantity,
-            name: i.material?.name ?? 'Material',
-            code: i.material?.code ?? i.material_id,
-          }))}
-        />
-        {r.notes && <p className="notes muted">“{r.notes}”</p>}
+        <p className="muted">
+          {names.slice(0, 3).join(', ')}
+          {names.length > 3 && ` e mais ${names.length - 3}`}
+        </p>
+        <span className="more">Ver todo o material →</span>
       </div>
 
       <div className="reservation-side">
-        <div className="row">
-          {overdue && <span className="badge badge-overdue">Em atraso</span>}
-          <StatusBadge status={r.status} />
-        </div>
-        {actions[r.status] && (
-          <div className="row">
-            {actions[r.status]!.map((a) => (
-              <button
-                key={a.to}
-                className={`btn btn-sm ${a.danger ? 'btn-danger' : 'btn-primary'}`}
-                disabled={busy}
-                onClick={() => move(a.to, a.label, a.danger)}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {isOverdue(r) && <span className="badge badge-overdue">Em atraso</span>}
+        <StatusBadge status={r.status} />
       </div>
-      <ErrorBox message={error} />
+
+      <ReservationActions reservation={r} onChange={onChange} />
     </article>
   )
 }

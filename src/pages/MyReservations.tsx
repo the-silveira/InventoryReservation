@@ -10,14 +10,16 @@ type Row = {
   status: Status
   start_date: string
   end_date: string
+  pickup_date: string | null
+  return_date: string | null
   notes: string
   items: { quantity: number; name: string; code: string }[]
 }
 
 const explanation: Record<Status, string> = {
   pending: 'O pedido aguarda aprovação.',
-  approved: 'Aprovada. Pode levantar o material na data de início.',
-  picked_up: 'O material está consigo. Devolva-o até à data de fim.',
+  approved: 'Aprovada. O material é entregue na data marcada.',
+  picked_up: 'O material está consigo. Devolva-o até à data de devolução.',
   returned: 'Material devolvido. Obrigado!',
   rejected: 'O pedido não foi aceite.',
   cancelled: 'A reserva foi cancelada.',
@@ -80,9 +82,21 @@ function List() {
               <h2>{r.name}</h2>
               <StatusBadge status={r.status} />
             </div>
-            <span>
-              {formatDate(r.start_date)} a {formatDate(r.end_date)}
+            <span className="muted">
+              Pedido para {formatDate(r.start_date)} a {formatDate(r.end_date)}
             </span>
+            {r.pickup_date && r.return_date && ['approved', 'picked_up', 'returned'].includes(r.status) && (
+              <dl className="facts">
+                <div>
+                  <dt>Entrega</dt>
+                  <dd>{formatDate(r.pickup_date)}</dd>
+                </div>
+                <div>
+                  <dt>Devolução</dt>
+                  <dd>{formatDate(r.return_date)}</dd>
+                </div>
+              </dl>
+            )}
             <ItemList items={r.items} />
             {progress[r.status] !== undefined && r.status !== 'returned' && (
               <Timeline done={progress[r.status]!} />

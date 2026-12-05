@@ -1,10 +1,11 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth'
 import { Empty, Loading } from '../../ui'
 import { LoginForm } from '../Login'
 
 export default function AdminLayout() {
   const { loading, session, isAdmin } = useAuth()
+  const inDetail = useLocation().pathname.startsWith('/admin/reservas/')
 
   if (loading) return <Loading />
   if (!session) {
@@ -21,7 +22,7 @@ export default function AdminLayout() {
   return (
     <>
       <nav className="tabs admin-bar no-print" aria-label="Backoffice">
-        <NavLink to="/admin" end>
+        <NavLink to="/admin" end className={inDetail ? 'active' : undefined}>
           Reservas
         </NavLink>
         <NavLink to="/admin/material">Material</NavLink>

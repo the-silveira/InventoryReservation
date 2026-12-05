@@ -36,6 +36,15 @@ for (const file of seguintes) {
       from public.materials where code = 'ANTIGO';
     `)
   }
+  if (file.includes('datas_entrega')) {
+    // Uma reserva já aprovada tem de ficar com datas de entrega e devolução.
+    await db.exec(`
+      insert into public.reservations
+        (name, requester_name, requester_email, start_date, end_date)
+      values ('Aprovada antiga', 'Antiga', 'a@example.test', public.today() + 300, public.today() + 301);
+      update public.reservations set status = 'approved' where name = 'Aprovada antiga';
+    `)
+  }
   await migrate(file)
 }
 
@@ -157,7 +166,10 @@ test('transições de estado, entrega e devolução', async () => {
 
   // Entrega em atraso: continua a ocupar hoje.
   await db.query(
-    `update reservations set start_date = public.today() - 3, end_date = public.today() - 2 where id = $1`,
+    `update reservations
+     set start_date = public.today() - 3, end_date = public.today() - 2,
+         pickup_date = public.today() - 3, return_date = public.today() - 2
+     where id = $1`,
     [id],
   )
   assert.equal(await available(await day(0), await day(0)), 0)
@@ -318,6 +330,64 @@ test('um pedido anterior aos conjuntos passa a conjunto de um material', async (
     join materials m on m.id = i.material_id
     where m.code = 'ANTIGO'`)
   assert.deepEqual(rows, [{ name: 'Reserva de Material antigo', requester_name: 'Antiga', quantity: 2 }])
+})
+
+const aprovar = async (id, pickup, retorno) =>
+  admin(`update reservations set status = 'approved', pickup_date = $2, return_date = $3 where id = $1`, [
+    id,
+    pickup,
+    retorno,
+  ])
+
+const datas = async (id) =>
+  (await admin('select pickup_date::text as e, return_date::text as d from reservations where id = $1', [id]))[0]
+
+test('sem datas indicadas, a aprovação usa as datas pedidas', async () => {
+  const m = await criarMaterial('Lanterna', 1)
+  const id = await requestSet([[m, 1]], await day(90), await day(91))
+  assert.deepEqual(await datas(id), { e: null, d: null })
+  await setStatus(id, 'approved')
+  assert.deepEqual(await datas(id), { e: await day(90), d: await day(91) })
+})
+
+test('o admin marca a entrega e a devolução, e o stock segue essas datas', async () => {
+  const m = await criarMaterial('Gerador', 1)
+  const id = await requestSet([[m, 1]], await day(100), await day(101))
+  await assert.rejects(aprovar(id, await day(101), await day(100)), /antes da entrega/)
+  await assert.rejects(aprovar(id, await day(99), await day(300)), /180 dias/)
+
+  await aprovar(id, await day(99), await day(103))
+  assert.equal(await livresEm(m, await day(98)), 1)
+  assert.equal(await livresEm(m, await day(99)), 0)
+  assert.equal(await livresEm(m, await day(103)), 0)
+  assert.equal(await livresEm(m, await day(104)), 1)
+
+  const minha = (await user('select * from my_reservations()')).find((r) => r.id === id)
+  assert.ok(minha.pickup_date && minha.return_date)
+})
+
+test('não se marcam datas que choquem com outra reserva', async () => {
+  const m = await criarMaterial('Plataforma', 1)
+  const primeira = await requestSet([[m, 1]], await day(110), await day(111))
+  const segunda = await requestSet([[m, 1]], await day(115), await day(116))
+  await aprovar(primeira, await day(110), await day(111))
+  // As datas pedidas não chocam, mas as marcadas sim.
+  await assert.rejects(aprovar(segunda, await day(111), await day(116)), /Stock insuficiente/)
+  await aprovar(segunda, await day(112), await day(116))
+})
+
+test('quem pede não altera as datas', async () => {
+  const m = await criarMaterial('Rádio', 1)
+  const id = await requestSet([[m, 1]], await day(120), await day(121))
+  await user(`update reservations set pickup_date = public.today(), return_date = public.today() where id = $1`, [id])
+  assert.deepEqual(await datas(id), { e: null, d: null })
+})
+
+test('uma reserva aprovada antes desta versão ganha as datas pedidas', async () => {
+  const [r] = await admin(`
+    select pickup_date = start_date as e, return_date = end_date as d
+    from reservations where name = 'Aprovada antiga'`)
+  assert.deepEqual(r, { e: true, d: true })
 })
 
 test('material com reservas não se apaga', async () => {

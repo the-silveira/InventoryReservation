@@ -17,8 +17,9 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 - **A minha conta**: mudar a palavra-passe e sair.
 
 **Backoffice (`#/admin`)**
-- Reservas: ver todos os pedidos e os materiais de cada um; aprovar, recusar,
-  cancelar, registar entrega e devolução da reserva inteira.
+- Reservas: cada pedido abre numa página com todo o material, quantidades e locais.
+  Ao aprovar marcam-se a **data de entrega** e a **data de devolução**; depois
+  regista-se a entrega e a devolução da reserva inteira. Também se pode recusar ou cancelar.
 - Material: adicionar, editar, apagar, fotografia, quantidade e local.
 - Códigos QR: imprimir etiquetas ou descarregar PNG. Ler o QR com a câmara do
   telemóvel abre a página do material; um administrador com sessão iniciada vê aí
@@ -28,12 +29,13 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 ## Instalação
 
 ### 1. Base de dados
-Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes três
+Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes quatro
 ficheiros, **por esta ordem** e uma única vez cada:
 
 1. [`supabase/migrations/20261205000000_inicial.sql`](supabase/migrations/20261205000000_inicial.sql)
 2. [`supabase/migrations/20261205120000_contas.sql`](supabase/migrations/20261205120000_contas.sql)
 3. [`supabase/migrations/20261205180000_conjuntos.sql`](supabase/migrations/20261205180000_conjuntos.sql)
+4. [`supabase/migrations/20261205200000_datas_entrega.sql`](supabase/migrations/20261205200000_datas_entrega.sql)
 
 ### 2. Função que cria as contas
 Criar contas exige a chave secreta do projeto, que nunca pode estar no site. Por
@@ -113,6 +115,7 @@ três variáveis se for ele a fazer o build.
   dos materiais, não é aprovada (não há aprovações nem devoluções parciais).
 - Só as reservas **aprovadas** e **entregues** ocupam stock. A base de dados não
   deixa aprovar nem entregar acima das unidades existentes.
+- O stock fica ocupado da data de entrega à data de devolução marcadas na aprovação.
 - Uma entrega em atraso continua a ocupar stock até ser registada a devolução.
 - Pedidos: máximo de 90 dias, até um ano de antecedência, 50 materiais por reserva e
   10 reservas pendentes por conta.

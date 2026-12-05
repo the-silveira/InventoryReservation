@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { RefreshIcon } from '../../icons'
 import {
   RESERVATION_SELECT,
@@ -17,7 +17,9 @@ const filters: { label: string; statuses: Status[]; count?: boolean }[] = [
 ]
 
 export default function Reservations() {
-  const [selected, setSelected] = useState(0)
+  // No endereço, para se voltar à mesma lista depois de abrir uma reserva.
+  const [params, setParams] = useSearchParams()
+  const selected = filters[Number(params.get('lista'))] ? Number(params.get('lista')) : 0
   const history = selected === 3
   const list = useLoad<Reservation[]>(
     () =>
@@ -61,7 +63,7 @@ export default function Reservations() {
               key={f.label}
               className="chip"
               aria-pressed={i === selected}
-              onClick={() => setSelected(i)}
+              onClick={() => setParams({ lista: String(i) }, { replace: true })}
             >
               {f.label}
               {f.count && n > 0 && <span className="count">{n}</span>}

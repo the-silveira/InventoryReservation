@@ -14,6 +14,7 @@ import AdminLayout from './pages/admin/AdminLayout'
 import Materials from './pages/admin/Materials'
 import MaterialForm from './pages/admin/MaterialForm'
 import QrCodes from './pages/admin/QrCodes'
+import ReservationDetail from './pages/admin/ReservationDetail'
 import Reservations from './pages/admin/Reservations'
 
 function Setup() {
@@ -97,6 +98,7 @@ export default function App() {
               <Route path="/conta" element={<Account />} />
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<Reservations />} />
+                <Route path="reservas/:id" element={<ReservationDetail />} />
                 <Route path="material" element={<Materials />} />
                 <Route path="material/novo" element={<MaterialForm key="novo" />} />
                 <Route path="material/:id" element={<MaterialForm />} />

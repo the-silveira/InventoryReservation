@@ -24,7 +24,13 @@ export type Status = 'pending' | 'approved' | 'picked_up' | 'returned' | 'reject
 export type ReservationItem = {
   material_id: string
   quantity: number
-  material: { name: string; code: string } | null
+  material: {
+    name: string
+    code: string
+    location: string
+    category: string
+    image_url: string | null
+  } | null
 }
 
 /** Um pedido: nome, datas e um conjunto de materiais. */
@@ -34,15 +40,28 @@ export type Reservation = {
   requester_name: string
   requester_email: string
   requester_phone: string
+  /** Datas pedidas. */
   start_date: string
   end_date: string
+  /** Marcadas pelo administrador ao aprovar. */
+  pickup_date: string | null
+  return_date: string | null
   notes: string
   status: Status
   items: ReservationItem[]
 }
 
 export const RESERVATION_SELECT =
-  '*, items:reservation_items(material_id, quantity, material:materials(name, code))'
+  '*, items:reservation_items(material_id, quantity, material:materials(name, code, location, category, image_url))'
+
+/** As datas que contam: as marcadas na aprovação ou, até lá, as pedidas. */
+export const reservationDates = (r: Reservation) => ({
+  from: r.pickup_date ?? r.start_date,
+  to: r.return_date ?? r.end_date,
+})
+
+export const isOverdue = (r: Reservation) =>
+  r.status === 'picked_up' && reservationDates(r).to < todayISO()
 
 export type Profile = {
   user_id: string
