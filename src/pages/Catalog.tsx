@@ -4,7 +4,7 @@ import { useAuth } from '../auth'
 import { useDraft } from '../draft'
 import { ArrowRightIcon, PlusIcon, SearchIcon } from '../icons'
 import { categoryLabel, supabase, useLoad, type Material } from '../lib'
-import { AssetTag, Empty, ErrorBox, Loading, MaterialMedia } from '../ui'
+import { AssetTag, Empty, ErrorBox, Loading, MaterialMedia, plural, Stepper } from '../ui'
 
 export default function Catalog() {
   const { isActive } = useAuth()
@@ -23,6 +23,7 @@ export default function Catalog() {
   // Só aparecem grupos e categorias que têm material.
   const groups = unique(materials.map((m) => m.category_group))
   const categories = unique(materials.filter((m) => m.category_group === group).map((m) => m.category))
+  const units = Object.values(draft.items).reduce((sum, n) => sum + n, 0)
   const term = search.trim().toLowerCase()
   const shown = materials.filter(
     (m) =>
@@ -93,45 +94,57 @@ export default function Catalog() {
       )}
 
       <div className="grid">
-        {shown.map((m) => (
-          <article key={m.id} className="material-card">
-            <Link to={`/material/${m.code}`} className="material-link">
-              <MaterialMedia material={m} />
-              <div className="card-body">
-                <AssetTag code={m.code} />
-                <strong>{m.name}</strong>
-                {m.category_group && <span className="card-meta">{categoryLabel(m)}</span>}
+        {shown.map((m) => {
+          const inDraft = isActive ? (draft.items[m.id] ?? 0) : 0
+          return (
+            <article key={m.id} className={inDraft ? 'material-card in-draft' : 'material-card'}>
+              <Link to={`/material/${m.code}`} className="material-link">
+                <MaterialMedia material={m} />
+                <div className="card-body">
+                  <AssetTag code={m.code} />
+                  <strong>{m.name}</strong>
+                  {m.category_group && <span className="card-meta">{categoryLabel(m)}</span>}
+                </div>
+              </Link>
+              <div className="card-foot">
+                <span>
+                  {inDraft
+                    ? `de ${m.total_quantity}`
+                    : plural(m.total_quantity, 'unidade', 'unidades')}
+                </span>
+                {!isActive ? (
+                  <Link to={`/material/${m.code}`}>
+                    Ver <ArrowRightIcon size={16} />
+                  </Link>
+                ) : inDraft ? (
+                  <Stepper
+                    label={`Unidades de ${m.name} na reserva`}
+                    value={inDraft}
+                    max={m.total_quantity}
+                    onChange={(n) => setQuantity(m.id, n)}
+                    onRemove={() => setQuantity(m.id, 0)}
+                  />
+                ) : (
+                  <button
+                    className="btn btn-sm"
+                    disabled={m.total_quantity < 1}
+                    aria-label={`Adicionar ${m.name} à reserva`}
+                    onClick={() => setQuantity(m.id, 1)}
+                  >
+                    <PlusIcon size={14} /> Adicionar
+                  </button>
+                )}
               </div>
-            </Link>
-            <div className="card-foot">
-              <span>
-                {m.total_quantity} {m.total_quantity === 1 ? 'unidade' : 'unidades'}
-              </span>
-              {!isActive ? (
-                <Link to={`/material/${m.code}`}>
-                  Ver <ArrowRightIcon size={16} />
-                </Link>
-              ) : draft.items[m.id] ? (
-                <Link to="/reserva">Na reserva ({draft.items[m.id]}) ✓</Link>
-              ) : (
-                <button
-                  className="btn btn-sm"
-                  disabled={m.total_quantity < 1}
-                  aria-label={`Adicionar ${m.name} à reserva`}
-                  onClick={() => setQuantity(m.id, 1)}
-                >
-                  <PlusIcon size={14} /> Adicionar
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
+            </article>
+          )
+        })}
       </div>
 
       {isActive && count > 0 && (
         <div className="draft-bar">
           <strong>
-            {count} {count === 1 ? 'material' : 'materiais'} na reserva
+            <span className="nowrap">{plural(count, 'material', 'materiais')} ·</span>{' '}
+            <span className="nowrap">{plural(units, 'unidade', 'unidades')}</span>
           </strong>
           <Link to="/reserva" className="btn btn-primary">
             Continuar <ArrowRightIcon size={16} />

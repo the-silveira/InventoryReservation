@@ -11,6 +11,8 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 **Site**
 - Catálogo de material, visível sem conta.
 - Para pedir material é preciso entrar.
+- **Quantidades no catálogo**: depois de adicionar, o cartão mostra − e +, e o número
+  pode ser escrito. No telemóvel a navegação fica numa barra em baixo.
 - **Reservas em conjunto**: junta-se material do catálogo (ou da página de cada
   material), dá-se um nome à reserva, escolhem-se as datas de início e fim e envia-se.
 - **Os meus pedidos**: cada pessoa vê só os seus e o estado de cada um.

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import QRCode from 'qrcode'
 import { Link, useLocation } from 'react-router-dom'
+import { TrashIcon } from './icons'
 import {
   formatDate,
   isOverdue,
@@ -75,45 +76,63 @@ export function MaterialMedia({
   )
 }
 
-/** Botões − / + à volta de um número, nunca abaixo de 1. */
+/**
+ * Quantidade com botões − / + e número que se pode escrever, entre 1 e o máximo.
+ * Com onRemove, o botão "−" passa a retirar quando só resta uma unidade.
+ */
 export function Stepper({
   id,
   label,
   value,
   max,
   onChange,
+  onRemove,
 }: {
   id?: string
   label: string
   value: number
   max: number
   onChange: (value: number) => void
+  onRemove?: () => void
 }) {
   // O texto à parte deixa apagar o número antes de escrever outro.
   const [text, setText] = useState(String(value))
   useEffect(() => setText(String(value)), [value])
+  const removes = value <= 1 && onRemove !== undefined
 
   return (
     <div className="stepper">
       <button
         type="button"
-        aria-label="Menos uma unidade"
-        disabled={value <= 1}
-        onClick={() => onChange(value - 1)}
+        aria-label={removes ? 'Retirar da reserva' : 'Menos uma unidade'}
+        disabled={value <= 1 && !removes}
+        onClick={() => (removes ? onRemove() : onChange(value - 1))}
       >
-        −
+        {removes ? <TrashIcon size={17} /> : '−'}
       </button>
       <input
         id={id}
         aria-label={label}
         type="number"
+        inputMode="numeric"
         required
         min={1}
         value={text}
+        onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => {
+          // Dentro de um formulário, Enter só confirma o número.
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
         onChange={(e) => {
           setText(e.target.value)
           const n = Number(e.target.value)
-          if (Number.isInteger(n) && n >= 1) onChange(n)
+          if (!Number.isInteger(n) || n < 1) return
+          const clamped = Math.min(n, Math.max(max, 1))
+          if (clamped !== n) setText(String(clamped))
+          onChange(clamped)
         }}
         onBlur={() => setText(String(value))}
       />
