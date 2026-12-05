@@ -64,6 +64,12 @@ export const ImageIcon = (p: Props) => (
   </Icon>
 )
 
+export const BagIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 8h14l-1.1 11.2a2 2 0 0 1-2 1.8H8.100a2 2 0 0 1-2-1.8zM9 8V7a3 3 0 0 1 6 0v1" />
+  </Icon>
+)
+
 /** A etiqueta de inventário usada como marca do site. */
 export const TagMark = ({ size = 26 }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">

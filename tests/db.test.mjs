@@ -24,7 +24,20 @@ await db.exec(`
   insert into public.admins (user_id) values ('${ADMIN}');
 `)
 // Um admin criado antes das contas tem de continuar a sê-lo.
-for (const file of seguintes) await migrate(file)
+for (const file of seguintes) {
+  if (file.includes('conjuntos')) {
+    // Um pedido feito antes dos conjuntos não se pode perder.
+    await db.exec(`
+      insert into public.materials (code, name, total_quantity, active)
+      values ('ANTIGO', 'Material antigo', 2, false);
+      insert into public.reservations
+        (material_id, quantity, requester_name, requester_email, start_date, end_date)
+      select id, 2, 'Antiga', 'a@example.test', public.today() + 200, public.today() + 200
+      from public.materials where code = 'ANTIGO';
+    `)
+  }
+  await migrate(file)
+}
 
 /** Corre uma query com o papel e utilizador indicados, como a API faria. */
 async function as(role, userId, sql, params = []) {
@@ -57,10 +70,17 @@ const [hidden] = await admin(
   `insert into materials (name, active) values ('Escondido', false) returning id, code`,
 )
 
+/** items: pares [id do material, quantidade]. */
+const requestSet = (items, from, to, who = user, name = 'Teste') =>
+  who(`select create_reservation($1, $2, $3, '', $4::text::jsonb) as id`, [
+    name,
+    from,
+    to,
+    JSON.stringify(items.map(([material_id, quantity]) => ({ material_id, quantity }))),
+  ]).then((rows) => rows[0].id)
+
 const request = (qty, from, to, who = user, id = material.id) =>
-  who(`select create_reservation($1, $2, $3, $4, '') as id`, [id, qty, from, to]).then(
-    (rows) => rows[0].id,
-  )
+  requestSet([[id, qty]], from, to, who)
 
 const setStatus = (id, status) =>
   admin(`update reservations set status = $2 where id = $1`, [id, status])
@@ -98,7 +118,10 @@ test('validações do pedido', async () => {
   await assert.rejects(request(0, d1, d1), /Quantidade/)
   await assert.rejects(request(4, d1, d1), /unidades suficientes/)
   await assert.rejects(request(1, d1, await day(200)), /90 dias/)
-  await assert.rejects(request(1, d1, d1, user, hidden.id), /unidades suficientes/)
+  await assert.rejects(request(1, d1, d1, user, hidden.id), /já não está disponível/)
+  await assert.rejects(requestSet([], d1, d1), /pelo menos um material/)
+  await assert.rejects(requestSet([[material.id, 1], [material.id, 1]], d1, d1), /duas vezes/)
+  await assert.rejects(requestSet([[material.id, 1]], d1, d1, user, ' '), /nome/)
 })
 
 test('só as aprovadas ocupam stock e não se aprova acima do total', async () => {
@@ -230,6 +253,71 @@ test('limite de pedidos pendentes por conta', async () => {
   const pendentes = (await user2(`select * from my_reservations()`)).filter((r) => r.status === 'pending')
   for (let i = pendentes.length; i < 10; i++) await request(1, d, d, user2, m.id)
   await assert.rejects(request(1, d, d, user2, m.id), /10 pedidos/)
+})
+
+const criarMaterial = async (name, total) =>
+  (await admin('insert into materials (name, total_quantity) values ($1, $2) returning id', [name, total]))[0].id
+
+const livresEm = async (id, d) =>
+  (await anon('select get_availability($1, $2, $2) as n', [id, d]))[0].n
+
+test('uma reserva junta vários materiais com nome e datas', async () => {
+  const mesa = await criarMaterial('Mesa', 4)
+  const cadeira = await criarMaterial('Cadeira', 10)
+  const id = await requestSet([[mesa, 2], [cadeira, 8]], await day(70), await day(72), user, 'Workshop')
+
+  const minha = (await user('select * from my_reservations()')).find((r) => r.id === id)
+  assert.equal(minha.name, 'Workshop')
+  assert.deepEqual(minha.items.map((i) => [i.name, i.quantity]), [['Cadeira', 8], ['Mesa', 2]])
+
+  const [{ n }] = await admin('select count(*)::int as n from reservation_items where reservation_id = $1', [id])
+  assert.equal(n, 2)
+})
+
+test('o conjunto é aceite todo ou não é aceite', async () => {
+  const mesa = await criarMaterial('Banco', 4)
+  const cadeira = await criarMaterial('Estrado', 10)
+  const d = await day(80)
+  const contar = async () => (await admin('select count(*)::int as n from reservations'))[0].n
+
+  // Um material em falta anula o pedido inteiro.
+  const antes = await contar()
+  await assert.rejects(requestSet([[mesa, 1], [cadeira, 11]], d, d), /"Estrado"/)
+  assert.equal(await contar(), antes)
+
+  const primeira = await requestSet([[mesa, 2], [cadeira, 8]], d, d)
+  const segunda = await requestSet([[mesa, 1], [cadeira, 5]], d, d)
+  await setStatus(primeira, 'approved')
+  await assert.rejects(setStatus(segunda, 'approved'), /Stock insuficiente de "Estrado"/)
+  assert.equal(await livresEm(mesa, d), 2, 'a mesa da segunda não ficou presa')
+  assert.equal(await livresEm(cadeira, d), 2)
+
+  await setStatus(primeira, 'cancelled')
+  await setStatus(segunda, 'approved')
+  assert.equal(await livresEm(cadeira, d), 5)
+})
+
+test('materiais de uma reserva só se gravam pela função', async () => {
+  const insert = `insert into reservation_items values (gen_random_uuid(), '${material.id}', 1)`
+  await assert.rejects(anon('select * from reservation_items'), /permission denied/)
+  assert.deepEqual(await user('select * from reservation_items'), [])
+  await assert.rejects(user(insert), /permission denied/)
+  await assert.rejects(admin(insert), /permission denied/)
+  await assert.rejects(
+    admin(`insert into reservations (name, requester_name, requester_email, start_date, end_date)
+           values ('xx', 'x', 'x@x.pt', current_date, current_date)`),
+    /permission denied/,
+  )
+})
+
+test('um pedido anterior aos conjuntos passa a conjunto de um material', async () => {
+  const rows = await admin(`
+    select r.name, r.requester_name, i.quantity
+    from reservations r
+    join reservation_items i on i.reservation_id = r.id
+    join materials m on m.id = i.material_id
+    where m.code = 'ANTIGO'`)
+  assert.deepEqual(rows, [{ name: 'Reserva de Material antigo', requester_name: 'Antiga', quantity: 2 }])
 })
 
 test('material com reservas não se apaga', async () => {

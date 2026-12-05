@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { RefreshIcon } from '../../icons'
-import { supabase, useLoad, type Reservation, type Status } from '../../lib'
+import {
+  RESERVATION_SELECT,
+  supabase,
+  useLoad,
+  type Reservation,
+  type Status,
+} from '../../lib'
 import { Empty, ErrorBox, Loading, ReservationCard } from '../../ui'
 
 const filters: { label: string; statuses: Status[]; count?: boolean }[] = [
@@ -17,7 +23,7 @@ export default function Reservations() {
     () =>
       supabase
         .from('reservations')
-        .select('*, material:materials(name, code)')
+        .select(RESERVATION_SELECT)
         .in('status', filters[selected].statuses)
         .order('start_date', { ascending: !history })
         .limit(200),

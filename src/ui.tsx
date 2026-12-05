@@ -72,6 +72,76 @@ export function MaterialMedia({
   )
 }
 
+/** Botões − / + à volta de um número, nunca abaixo de 1. */
+export function Stepper({
+  id,
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  id?: string
+  label: string
+  value: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  // O texto à parte deixa apagar o número antes de escrever outro.
+  const [text, setText] = useState(String(value))
+  useEffect(() => setText(String(value)), [value])
+
+  return (
+    <div className="stepper">
+      <button
+        type="button"
+        aria-label="Menos uma unidade"
+        disabled={value <= 1}
+        onClick={() => onChange(value - 1)}
+      >
+        −
+      </button>
+      <input
+        id={id}
+        aria-label={label}
+        type="number"
+        required
+        min={1}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          const n = Number(e.target.value)
+          if (Number.isInteger(n) && n >= 1) onChange(n)
+        }}
+        onBlur={() => setText(String(value))}
+      />
+      <button
+        type="button"
+        aria-label="Mais uma unidade"
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        +
+      </button>
+    </div>
+  )
+}
+
+export function ItemList({
+  items,
+}: {
+  items: { quantity: number; name: string; code: string }[]
+}) {
+  return (
+    <ul className="item-list">
+      {items.map((item) => (
+        <li key={item.code}>
+          <strong>{item.quantity} ×</strong> {item.name} <AssetTag code={item.code} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={`badge badge-${status}`}>{statusLabel[status]}</span>
 }
@@ -109,7 +179,7 @@ export function ReservationCard({
   const to = dayMonth(r.end_date)
 
   async function move(next: Status, label: string, danger?: boolean) {
-    if (danger && !window.confirm(`${label} esta reserva de ${r.requester_name}?`)) return
+    if (danger && !window.confirm(`${label} a reserva "${r.name}" de ${r.requester_name}?`)) return
     setBusy(true)
     setError('')
     // O filtro pelo estado evita pisar uma alteração feita por outra pessoa.
@@ -140,10 +210,7 @@ export function ReservationCard({
       </div>
 
       <div className="reservation-info">
-        <h3>
-          {r.quantity} × {r.material?.name ?? 'Material'}
-          {r.material && <AssetTag code={r.material.code} />}
-        </h3>
+        <h3>{r.name}</h3>
         <p>
           <strong>{r.requester_name}</strong>
         </p>
@@ -156,6 +223,13 @@ export function ReservationCard({
             </>
           )}
         </p>
+        <ItemList
+          items={r.items.map((i) => ({
+            quantity: i.quantity,
+            name: i.material?.name ?? 'Material',
+            code: i.material?.code ?? i.material_id,
+          }))}
+        />
         {r.notes && <p className="notes muted">“{r.notes}”</p>}
       </div>
 

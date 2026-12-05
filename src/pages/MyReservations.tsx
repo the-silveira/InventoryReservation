@@ -1,18 +1,17 @@
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { RefreshIcon } from '../icons'
+import { PlusIcon, RefreshIcon } from '../icons'
 import { formatDate, supabase, useLoad, type Status } from '../lib'
-import { AssetTag, Empty, ErrorBox, Loading, StatusBadge } from '../ui'
+import { Empty, ErrorBox, ItemList, Loading, StatusBadge } from '../ui'
 
 type Row = {
   id: string
+  name: string
   status: Status
-  quantity: number
   start_date: string
   end_date: string
   notes: string
-  material_name: string
-  material_code: string
+  items: { quantity: number; name: string; code: string }[]
 }
 
 const explanation: Record<Status, string> = {
@@ -24,7 +23,7 @@ const explanation: Record<Status, string> = {
   cancelled: 'A reserva foi cancelada.',
 }
 
-const steps = ['Pedido enviado', 'Aprovação', 'Levantamento', 'Devolução']
+const steps = ['Pedido', 'Aprovação', 'Entrega', 'Devolução']
 /** Quantos passos já estão concluídos em cada estado. */
 const progress: Partial<Record<Status, number>> = {
   pending: 1,
@@ -51,9 +50,14 @@ function List() {
     <div className="medium">
       <div className="page-head">
         <h1>Os meus pedidos</h1>
-        <button className="btn btn-sm" onClick={reload}>
-          <RefreshIcon size={16} /> Atualizar
-        </button>
+        <div className="row">
+          <button className="btn btn-sm" onClick={reload}>
+            <RefreshIcon size={16} /> Atualizar
+          </button>
+          <Link to="/reserva" className="btn btn-sm btn-primary">
+            <PlusIcon size={14} /> Nova reserva
+          </Link>
+        </div>
       </div>
       {created && (
         <div className="alerts">
@@ -73,17 +77,13 @@ function List() {
         {data?.map((r) => (
           <article key={r.id} className={r.id === created ? 'card request is-new' : 'card request'}>
             <div className="request-head">
-              <h2>
-                {r.quantity} × {r.material_name}
-              </h2>
+              <h2>{r.name}</h2>
               <StatusBadge status={r.status} />
             </div>
-            <div className="row">
-              <AssetTag code={r.material_code} />
-              <span>
-                {formatDate(r.start_date)} a {formatDate(r.end_date)}
-              </span>
-            </div>
+            <span>
+              {formatDate(r.start_date)} a {formatDate(r.end_date)}
+            </span>
+            <ItemList items={r.items} />
             {progress[r.status] !== undefined && r.status !== 'returned' && (
               <Timeline done={progress[r.status]!} />
             )}

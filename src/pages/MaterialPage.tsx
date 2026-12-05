@@ -1,16 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { useDraft } from '../draft'
 import { ArrowLeftIcon } from '../icons'
 import {
+  formatDate,
+  RESERVATION_SELECT,
   supabase,
-  todayISO,
+  useAvailability,
   useLoad,
   type Material,
-  type Profile,
   type Reservation,
 } from '../lib'
-import { AssetTag, Empty, ErrorBox, Loading, MaterialMedia, ReservationCard } from '../ui'
+import {
+  AssetTag,
+  Empty,
+  ErrorBox,
+  Loading,
+  MaterialMedia,
+  ReservationCard,
+  Stepper,
+} from '../ui'
 
 export default function MaterialPage() {
   const { code = '' } = useParams()
@@ -100,17 +109,17 @@ function Meter({ available, total }: { available: number; total: number }) {
   )
 }
 
-/** O formulário só aparece a quem tem sessão e conta ativa. */
+/** Só quem tem sessão e conta ativa pode juntar material a uma reserva. */
 function Booking({ material }: { material: Material }) {
-  const { loading, session, profile, isActive } = useAuth()
+  const { loading, session, isActive } = useAuth()
   const { pathname } = useLocation()
 
   if (loading) return <Loading />
   if (!session) {
     return (
       <div className="card form booking">
-        <h2>Pedir reserva</h2>
-        <p>Entre com a sua conta para ver a disponibilidade e pedir este material.</p>
+        <h2>Reservar</h2>
+        <p>Entre com a sua conta para juntar este material a uma reserva.</p>
         <Link to="/entrar" state={{ from: pathname }} className="btn btn-primary btn-block">
           Entrar
         </Link>
@@ -118,147 +127,66 @@ function Booking({ material }: { material: Material }) {
       </div>
     )
   }
-  if (!profile || !isActive) {
+  if (!isActive) {
     return <p className="alert">A sua conta não está ativa. Fale com o administrador.</p>
   }
-  return <ReservationForm key={material.id} material={material} profile={profile} />
+  return <AddToReservation material={material} />
 }
 
-function ReservationForm({ material, profile }: { material: Material; profile: Profile }) {
-  const navigate = useNavigate()
-  const today = todayISO()
-  const [start, setStart] = useState(today)
-  const [end, setEnd] = useState(today)
-  const [quantity, setQuantity] = useState(1)
-  const [notes, setNotes] = useState('')
-  const [available, setAvailable] = useState<number | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    let alive = true
-    setAvailable(null)
-    if (!start || !end || end < start) return
-    supabase
-      .rpc('get_availability', { p_material_id: material.id, p_start: start, p_end: end })
-      .then(({ data, error }) => {
-        if (!alive) return
-        setError(error?.message ?? '')
-        setAvailable(error ? null : (data as number))
-      })
-    return () => {
-      alive = false
-    }
-  }, [material.id, start, end])
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    const { data, error } = await supabase.rpc('create_reservation', {
-      p_material_id: material.id,
-      p_quantity: quantity,
-      p_start: start,
-      p_end: end,
-      p_notes: notes,
-    })
-    setBusy(false)
-    if (error) setError(error.message)
-    else navigate('/pedidos', { state: { created: data } })
-  }
+function AddToReservation({ material }: { material: Material }) {
+  const { draft, count, setQuantity } = useDraft()
+  const inDraft = draft.items[material.id] ?? 0
+  // Só há datas depois de escolhidas na página da reserva.
+  const available = useAvailability([material.id], draft.start, draft.end).data?.[material.id]
 
   return (
-    <form className="card form booking" onSubmit={submit}>
-      <h2>Pedir reserva</h2>
-      <div className="fields">
-        <label>
-          De
-          <input
-            type="date"
-            required
-            min={today}
-            value={start}
-            onChange={(e) => {
-              setStart(e.target.value)
-              if (end < e.target.value) setEnd(e.target.value)
-            }}
-          />
-        </label>
-        <label>
-          Até
-          <input
-            type="date"
-            required
-            min={start}
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </label>
-      </div>
-
-      <div className={available === 0 ? 'availability is-empty' : 'availability'} aria-live="polite">
-        {available === null
-          ? 'A ver a disponibilidade…'
-          : available === 0
-            ? 'Sem unidades disponíveis nestas datas.'
-            : `${available} de ${material.total_quantity} disponíveis nestas datas`}
-        {available !== null && <Meter available={available} total={material.total_quantity} />}
-      </div>
-
-      {/* Sem <label> à volta: o clique no texto acionaria o botão "−". */}
-      <div className="field">
-        <label htmlFor="quantity">Quantidade</label>
-        <div className="stepper">
-          <button
-            type="button"
-            aria-label="Menos uma unidade"
-            disabled={quantity <= 1}
-            onClick={() => setQuantity(quantity - 1)}
-          >
-            −
-          </button>
-          <input
-            id="quantity"
-            type="number"
-            required
-            min={1}
-            max={available || 1}
-            value={quantity || ''}
-            onChange={(e) => setQuantity(Number(e.target.value))}
-          />
-          <button
-            type="button"
-            aria-label="Mais uma unidade"
-            disabled={quantity >= (available ?? 0)}
-            onClick={() => setQuantity(quantity + 1)}
-          >
-            +
-          </button>
+    <div className="card form booking">
+      <h2>Reservar</h2>
+      {available === undefined ? (
+        <p className="muted">
+          Junte o material que precisa; o nome e as datas escolhem-se na reserva.
+        </p>
+      ) : (
+        <div className={available === 0 ? 'availability is-empty' : 'availability'}>
+          {available} de {material.total_quantity} disponíveis de {formatDate(draft.start)} a{' '}
+          {formatDate(draft.end)}
+          <Meter available={available} total={material.total_quantity} />
         </div>
-      </div>
+      )}
 
-      <hr className="divider" />
-
-      <p className="muted">
-        Pedido em nome de <strong>{profile.name}</strong> ({profile.email})
-      </p>
-      <label>
-        <span>
-          Observações <span className="hint">(opcional)</span>
-        </span>
-        <textarea
-          rows={3}
-          maxLength={1000}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-      </label>
-
-      <ErrorBox message={error} />
-      <button className="btn btn-primary btn-block" disabled={busy || !available}>
-        {busy ? 'A enviar…' : 'Enviar pedido'}
-      </button>
-    </form>
+      {inDraft ? (
+        <>
+          {/* Sem <label> à volta: o clique no texto acionaria o botão "−". */}
+          <div className="field">
+            <label htmlFor="quantity">Unidades na reserva</label>
+            <Stepper
+              id="quantity"
+              label="Unidades na reserva"
+              value={inDraft}
+              max={material.total_quantity}
+              onChange={(n) => setQuantity(material.id, n)}
+            />
+          </div>
+          <Link to="/reserva" className="btn btn-primary btn-block">
+            Ver reserva ({count})
+          </Link>
+          <Link to="/" className="btn">
+            Juntar mais material
+          </Link>
+          <button className="btn btn-sm btn-danger" onClick={() => setQuantity(material.id, 0)}>
+            Retirar da reserva
+          </button>
+        </>
+      ) : (
+        <button
+          className="btn btn-primary btn-block"
+          disabled={material.total_quantity < 1}
+          onClick={() => setQuantity(material.id, 1)}
+        >
+          Adicionar à reserva
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -268,20 +196,20 @@ function OpenReservations({ materialId }: { materialId: string }) {
     () =>
       supabase
         .from('reservations')
-        .select('*, material:materials(name, code)')
-        .eq('material_id', materialId)
+        .select(RESERVATION_SELECT)
         .in('status', ['pending', 'approved', 'picked_up'])
         .order('start_date'),
     [materialId],
   )
+  const rows = data?.filter((r) => r.items.some((i) => i.material_id === materialId))
 
   return (
     <section className="admin-section">
-      <h2>Reservas em aberto deste material</h2>
+      <h2>Reservas em aberto com este material</h2>
       <ErrorBox message={error} />
-      {data?.length === 0 && <p className="muted">Nenhuma.</p>}
+      {rows?.length === 0 && <p className="muted">Nenhuma.</p>}
       <div className="list">
-        {data?.map((r) => <ReservationCard key={r.id} reservation={r} onChange={reload} />)}
+        {rows?.map((r) => <ReservationCard key={r.id} reservation={r} onChange={reload} />)}
       </div>
     </section>
   )

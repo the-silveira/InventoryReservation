@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightIcon, SearchIcon } from '../icons'
+import { useAuth } from '../auth'
+import { useDraft } from '../draft'
+import { ArrowRightIcon, PlusIcon, SearchIcon } from '../icons'
 import { supabase, useLoad, type Material } from '../lib'
 import { AssetTag, Empty, ErrorBox, Loading, MaterialMedia } from '../ui'
 
 export default function Catalog() {
+  const { isActive } = useAuth()
+  const { draft, count, setQuantity } = useDraft()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const { data, error, loading } = useLoad<Material[]>(
@@ -26,7 +30,7 @@ export default function Catalog() {
       <section className="hero">
         <HeroArt />
         <h1>Que material precisa?</h1>
-        <p>Escolha o material, entre com a sua conta, indique as datas e envie o pedido.</p>
+        <p>Junte o material de que precisa, dê um nome à reserva, escolha as datas e envie.</p>
         <label className="search">
           <SearchIcon size={20} />
           <input
@@ -66,24 +70,50 @@ export default function Catalog() {
 
       <div className="grid">
         {shown.map((m) => (
-          <Link key={m.id} to={`/material/${m.code}`} className="material-card">
-            <MaterialMedia material={m} />
-            <div className="card-body">
-              <AssetTag code={m.code} />
-              <strong>{m.name}</strong>
-              {m.category && <span className="card-meta">{m.category}</span>}
-              <div className="card-foot">
-                <span>
-                  {m.total_quantity} {m.total_quantity === 1 ? 'unidade' : 'unidades'}
-                </span>
-                <span>
-                  Reservar <ArrowRightIcon size={16} />
-                </span>
+          <article key={m.id} className="material-card">
+            <Link to={`/material/${m.code}`} className="material-link">
+              <MaterialMedia material={m} />
+              <div className="card-body">
+                <AssetTag code={m.code} />
+                <strong>{m.name}</strong>
+                {m.category && <span className="card-meta">{m.category}</span>}
               </div>
+            </Link>
+            <div className="card-foot">
+              <span>
+                {m.total_quantity} {m.total_quantity === 1 ? 'unidade' : 'unidades'}
+              </span>
+              {!isActive ? (
+                <Link to={`/material/${m.code}`}>
+                  Ver <ArrowRightIcon size={16} />
+                </Link>
+              ) : draft.items[m.id] ? (
+                <Link to="/reserva">Na reserva ({draft.items[m.id]}) ✓</Link>
+              ) : (
+                <button
+                  className="btn btn-sm"
+                  disabled={m.total_quantity < 1}
+                  aria-label={`Adicionar ${m.name} à reserva`}
+                  onClick={() => setQuantity(m.id, 1)}
+                >
+                  <PlusIcon size={14} /> Adicionar
+                </button>
+              )}
             </div>
-          </Link>
+          </article>
         ))}
       </div>
+
+      {isActive && count > 0 && (
+        <div className="draft-bar">
+          <strong>
+            {count} {count === 1 ? 'material' : 'materiais'} na reserva
+          </strong>
+          <Link to="/reserva" className="btn btn-primary">
+            Continuar <ArrowRightIcon size={16} />
+          </Link>
+        </div>
+      )}
     </>
   )
 }

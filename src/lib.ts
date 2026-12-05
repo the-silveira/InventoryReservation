@@ -21,10 +21,16 @@ export type Material = {
 
 export type Status = 'pending' | 'approved' | 'picked_up' | 'returned' | 'rejected' | 'cancelled'
 
-export type Reservation = {
-  id: string
+export type ReservationItem = {
   material_id: string
   quantity: number
+  material: { name: string; code: string } | null
+}
+
+/** Um pedido: nome, datas e um conjunto de materiais. */
+export type Reservation = {
+  id: string
+  name: string
   requester_name: string
   requester_email: string
   requester_phone: string
@@ -32,8 +38,11 @@ export type Reservation = {
   end_date: string
   notes: string
   status: Status
-  material: { name: string; code: string } | null
+  items: ReservationItem[]
 }
+
+export const RESERVATION_SELECT =
+  '*, items:reservation_items(material_id, quantity, material:materials(name, code))'
 
 export type Profile = {
   user_id: string
@@ -125,4 +134,40 @@ export function useLoad<T>(query: () => PromiseLike<Result<T>>, deps: unknown[])
   }, [...deps, tick])
 
   return { ...state, reload: () => setTick((t) => t + 1) }
+}
+
+/** Unidades livres de cada material entre duas datas; data null enquanto não se sabe. */
+export function useAvailability(ids: string[], start: string, end: string) {
+  const key =
+    ids.length && start && end && end >= start ? `${start}|${end}|${[...ids].sort().join()}` : ''
+  const [state, setState] = useState({
+    key: '',
+    data: null as Record<string, number> | null,
+    error: '',
+  })
+
+  useEffect(() => {
+    if (!key) return
+    let alive = true
+    Promise.all(
+      ids.map(async (id) => {
+        const result = await supabase.rpc('get_availability', {
+          p_material_id: id,
+          p_start: start,
+          p_end: end,
+        })
+        return { id, ...result }
+      }),
+    ).then((results) => {
+      if (!alive) return
+      const error = results.find((r) => r.error)?.error?.message ?? ''
+      const data = error ? null : Object.fromEntries(results.map((r) => [r.id, r.data as number]))
+      setState({ key, data, error })
+    })
+    return () => {
+      alive = false
+    }
+  }, [key])
+
+  return key && state.key === key ? state : { data: null, error: '' }
 }
