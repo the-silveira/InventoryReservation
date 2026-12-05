@@ -1,1 +1,127 @@
-# InventoryReservation
+# Reservas de Material
+
+Site de reservas de material com backoffice, contas, códigos QR e base de dados no Supabase.
+
+## O que faz
+
+**Contas**
+- Só um administrador cria contas; não há registo livre.
+- Dois tipos: **Administrador** (backoffice) e **Utilizador** (pede material).
+
+**Site**
+- Catálogo de material, visível sem conta.
+- Para pedir material é preciso entrar.
+- **Os meus pedidos**: cada pessoa vê só os seus e o estado de cada um.
+- **A minha conta**: mudar a palavra-passe e sair.
+
+**Backoffice (`#/admin`)**
+- Reservas: ver todos os pedidos, aprovar, recusar, cancelar, registar entrega e devolução.
+- Material: adicionar, editar, apagar, fotografia, quantidade e local.
+- Códigos QR: imprimir etiquetas ou descarregar PNG. Ler o QR com a câmara do
+  telemóvel abre a página do material; um administrador com sessão iniciada vê aí
+  as reservas em aberto e regista a entrega ou devolução.
+- Contas: criar, desativar, reativar e definir uma nova palavra-passe.
+
+## Instalação
+
+### 1. Base de dados
+Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes dois
+ficheiros, **por esta ordem** e uma única vez cada:
+
+1. [`supabase/migrations/20261205000000_inicial.sql`](supabase/migrations/20261205000000_inicial.sql)
+2. [`supabase/migrations/20261205120000_contas.sql`](supabase/migrations/20261205120000_contas.sql)
+
+### 2. Função que cria as contas
+Criar contas exige a chave secreta do projeto, que nunca pode estar no site. Por
+isso é feito por uma função que corre no Supabase.
+
+1. **Edge Functions → Deploy a new function → Via Editor**.
+2. Dê-lhe o nome `contas` (exatamente assim).
+3. Substitua o código pelo de
+   [`supabase/functions/contas/index.ts`](supabase/functions/contas/index.ts).
+4. **Deploy function**.
+
+Deixe a verificação de JWT ligada (é o valor por omissão). Não é preciso configurar
+chaves: o Supabase entrega-as à função.
+
+Em alternativa, pela linha de comandos:
+
+```bash
+npx supabase login
+```
+
+```bash
+npx supabase functions deploy contas --project-ref O_ID_DO_PROJETO
+```
+
+### 3. A primeira conta de administrador
+Só a primeira se cria à mão; as seguintes criam-se no backoffice.
+
+1. Em **Authentication → Users → Add user**, indique email e palavra-passe e marque
+   a confirmação automática do email.
+2. No **SQL Editor**, com esse email:
+
+   ```sql
+   select public.criar_admin('o-seu-email@exemplo.pt', 'O seu nome');
+   ```
+
+3. Recomendado: em **Authentication → Sign In / Providers**, desligue o registo de
+   novos utilizadores. (Mesmo ligado, quem não tem conta criada pelo administrador
+   não consegue pedir nem ver nada.)
+
+### 4. Ligar o site
+Precisa do Node.js 22 ou mais recente.
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env
+```
+
+Preencha em `.env` o URL do projeto e a chave pública (**Project Settings → API**).
+Nunca use a chave `service_role`/`secret`.
+
+```bash
+npm run dev
+```
+
+Entre com a conta de administrador e crie as restantes em **Backoffice → Contas**.
+
+### 5. Publicar
+Defina `VITE_SITE_URL` no `.env` com o endereço final e corra:
+
+```bash
+npm run build
+```
+
+A pasta `dist/` é um site estático: serve em Netlify, Vercel, Cloudflare Pages,
+GitHub Pages ou qualquer alojamento. No serviço de alojamento, defina as mesmas
+três variáveis se for ele a fazer o build.
+
+**Imprima as etiquetas QR só depois de publicar** — o endereço fica gravado no código.
+
+## Regras das reservas
+
+- Estados: pendente → aprovada → entregue → devolvida (ou recusada / cancelada).
+- Só as reservas **aprovadas** e **entregues** ocupam stock. A base de dados não
+  deixa aprovar nem entregar acima das unidades existentes.
+- Uma entrega em atraso continua a ocupar stock até ser registada a devolução.
+- Pedidos: máximo de 90 dias, até um ano de antecedência, 10 pendentes por conta.
+
+## O que não inclui
+
+- Envio de emails (dados de acesso, aprovação, lembretes). O administrador entrega
+  a palavra-passe à pessoa, e esta consulta o estado em "Os meus pedidos".
+- Recuperação de palavra-passe pelo próprio: o administrador define uma nova.
+- Apagar contas pelo backoffice (podem ser desativadas).
+
+## Testes
+
+```bash
+npm run test:db
+```
+
+Corre o esquema SQL num Postgres local em memória, com uma imitação mínima do
+Supabase (`tests/supabase-stub.sql`).

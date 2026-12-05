@@ -1,0 +1,128 @@
+import { createClient } from '@supabase/supabase-js'
+import { useEffect, useState } from 'react'
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+export const configured = Boolean(url && key)
+export const supabase = createClient(url || 'http://localhost:54321', key || 'sem-chave')
+
+export type Material = {
+  id: string
+  code: string
+  name: string
+  description: string
+  category: string
+  location: string
+  total_quantity: number
+  image_url: string | null
+  active: boolean
+}
+
+export type Status = 'pending' | 'approved' | 'picked_up' | 'returned' | 'rejected' | 'cancelled'
+
+export type Reservation = {
+  id: string
+  material_id: string
+  quantity: number
+  requester_name: string
+  requester_email: string
+  requester_phone: string
+  start_date: string
+  end_date: string
+  notes: string
+  status: Status
+  material: { name: string; code: string } | null
+}
+
+export type Profile = {
+  user_id: string
+  name: string
+  email: string
+  phone: string
+  role: 'admin' | 'user'
+  active: boolean
+}
+
+export const roleLabel: Record<Profile['role'], string> = {
+  admin: 'Administrador',
+  user: 'Utilizador',
+}
+
+export const MIN_PASSWORD = 8
+
+/** Palavra-passe temporária, sem caracteres que se confundam (0/O, 1/l). */
+export function randomPassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  return Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => chars[n % chars.length]).join('')
+}
+
+type AccountsRequest =
+  | {
+      action: 'create'
+      name: string
+      email: string
+      phone: string
+      role: Profile['role']
+      password: string
+    }
+  | { action: 'password'; user_id: string; password: string }
+
+/** Chama a função "contas" do Supabase. Devolve a mensagem de erro, ou ''. */
+export async function callAccounts(body: AccountsRequest): Promise<string> {
+  const { error } = await supabase.functions.invoke('contas', { body })
+  if (!error) return ''
+  const response = (error as { context?: unknown }).context
+  if (response instanceof Response) {
+    const detail = await response.json().catch(() => null)
+    if (detail?.error) return detail.error
+  }
+  return 'Não foi possível contactar a função "contas". Confirme que está publicada no Supabase (ver README).'
+}
+
+export const statusLabel: Record<Status, string> = {
+  pending: 'Pendente',
+  approved: 'Aprovada',
+  picked_up: 'Entregue',
+  returned: 'Devolvida',
+  rejected: 'Recusada',
+  cancelled: 'Cancelada',
+}
+
+/** Data de hoje em Portugal, no formato AAAA-MM-DD (igual à base de dados). */
+export const todayISO = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date())
+
+export const formatDate = (iso: string) => iso.split('-').reverse().join('/')
+
+export const siteUrl = (
+  (import.meta.env.VITE_SITE_URL as string | undefined) ||
+  window.location.origin + window.location.pathname
+)
+  .replace(/index\.html$/, '')
+  .replace(/\/?$/, '/')
+
+export const materialUrl = (code: string) => `${siteUrl}#/material/${encodeURIComponent(code)}`
+
+export const isLocalSite = /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(siteUrl)
+
+type Result<T> = { data: T | null; error: { message: string } | null }
+
+/** Carrega dados do Supabase e volta a carregar quando as dependências mudam. */
+export function useLoad<T>(query: () => PromiseLike<Result<T>>, deps: unknown[]) {
+  const [state, setState] = useState({ data: null as T | null, error: '', loading: true })
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    setState((s) => ({ ...s, loading: true }))
+    query().then(({ data, error }) => {
+      if (alive) setState({ data, error: error?.message ?? '', loading: false })
+    })
+    return () => {
+      alive = false
+    }
+  }, [...deps, tick])
+
+  return { ...state, reload: () => setTick((t) => t + 1) }
+}
