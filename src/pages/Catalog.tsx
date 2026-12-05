@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { useDraft } from '../draft'
 import { ArrowRightIcon, PlusIcon, SearchIcon } from '../icons'
-import { supabase, useLoad, type Material } from '../lib'
+import { categoryLabel, supabase, useLoad, type Material } from '../lib'
 import { AssetTag, Empty, ErrorBox, Loading, MaterialMedia } from '../ui'
 
 export default function Catalog() {
   const { isActive } = useAuth()
   const { draft, count, setQuantity } = useDraft()
   const [search, setSearch] = useState('')
+  const [group, setGroup] = useState('')
   const [category, setCategory] = useState('')
   const { data, error, loading } = useLoad<Material[]>(
     () => supabase.from('materials').select('*').eq('active', true).order('name'),
@@ -17,12 +18,18 @@ export default function Catalog() {
   )
 
   const materials = data ?? []
-  const categories = [...new Set(materials.map((m) => m.category).filter(Boolean))].sort()
+  const unique = (values: string[]) =>
+    [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'))
+  // Só aparecem grupos e categorias que têm material.
+  const groups = unique(materials.map((m) => m.category_group))
+  const categories = unique(materials.filter((m) => m.category_group === group).map((m) => m.category))
   const term = search.trim().toLowerCase()
   const shown = materials.filter(
     (m) =>
+      (!group || m.category_group === group) &&
       (!category || m.category === category) &&
-      (!term || `${m.name} ${m.code} ${m.description}`.toLowerCase().includes(term)),
+      (!term ||
+        `${m.name} ${m.code} ${m.description} ${categoryLabel(m)}`.toLowerCase().includes(term)),
   )
 
   return (
@@ -43,16 +50,33 @@ export default function Catalog() {
         </label>
       </section>
 
-      {categories.length > 0 && (
-        <div className="chips" role="group" aria-label="Categoria">
-          {['', ...categories].map((c) => (
+      {groups.length > 0 && (
+        <div className="chips" role="group" aria-label="Grupo">
+          {['', ...groups].map((g) => (
             <button
-              key={c}
+              key={g}
               className="chip"
-              aria-pressed={category === c}
-              onClick={() => setCategory(c)}
+              aria-pressed={group === g}
+              onClick={() => {
+                setGroup(g)
+                setCategory('')
+              }}
             >
-              {c || 'Tudo'}
+              {g || 'Tudo'}
+            </button>
+          ))}
+        </div>
+      )}
+      {group && categories.length > 0 && (
+        <div className="chips chips-sub" role="group" aria-label="Categoria">
+          {['', ...categories].map((name) => (
+            <button
+              key={name}
+              className="chip"
+              aria-pressed={category === name}
+              onClick={() => setCategory(name)}
+            >
+              {name || 'Todas'}
             </button>
           ))}
         </div>
@@ -76,7 +100,7 @@ export default function Catalog() {
               <div className="card-body">
                 <AssetTag code={m.code} />
                 <strong>{m.name}</strong>
-                {m.category && <span className="card-meta">{m.category}</span>}
+                {m.category_group && <span className="card-meta">{categoryLabel(m)}</span>}
               </div>
             </Link>
             <div className="card-foot">

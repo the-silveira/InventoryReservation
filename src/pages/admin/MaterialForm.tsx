@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeftIcon, ImageIcon } from '../../icons'
 import { supabase, useLoad, type Material } from '../../lib'
 import { ErrorBox, Loading } from '../../ui'
+import { CategoryPicker, LocationPicker } from './pickers'
 
 const BUCKET = 'materials'
 const MAX_IMAGE = 5 * 1024 * 1024
@@ -18,6 +19,9 @@ const empty: Omit<Material, 'id'> = {
   code: '',
   name: '',
   description: '',
+  category_id: null,
+  location_id: null,
+  category_group: '',
   category: '',
   location: '',
   total_quantity: 1,
@@ -83,8 +87,8 @@ function Fields({ material }: { material: Material | null }) {
     const row = {
       name: values.name.trim(),
       description: values.description.trim(),
-      category: values.category.trim(),
-      location: values.location.trim(),
+      category_id: values.category_id,
+      location_id: values.location_id,
       total_quantity: values.total_quantity,
       active: values.active,
       image_url: imageUrl,
@@ -148,24 +152,8 @@ function Fields({ material }: { material: Material | null }) {
         {material && values.code !== material.code && (
           <p className="alert">Ao mudar o código, as etiquetas QR já impressas deixam de funcionar.</p>
         )}
-        <div className="fields">
-          <label>
-            Categoria
-            <input
-              placeholder="Ex.: Audiovisual"
-              value={values.category}
-              onChange={(e) => set('category', e.target.value)}
-            />
-          </label>
-          <label>
-            Local de armazenamento
-            <input
-              placeholder="Ex.: Armário A"
-              value={values.location}
-              onChange={(e) => set('location', e.target.value)}
-            />
-          </label>
-        </div>
+        <CategoryPicker value={values.category_id} onChange={(id) => set('category_id', id)} />
+        <LocationPicker value={values.location_id} onChange={(id) => set('location_id', id)} />
         <label>
           Descrição
           <textarea

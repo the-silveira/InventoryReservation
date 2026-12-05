@@ -3,6 +3,7 @@ import { useAuth } from '../auth'
 import { useDraft } from '../draft'
 import { ArrowLeftIcon } from '../icons'
 import {
+  categoryLabel,
   formatDate,
   RESERVATION_SELECT,
   supabase,
@@ -55,10 +56,10 @@ export default function MaterialPage() {
           <h1>{material.name}</h1>
           {material.description && <p className="notes">{material.description}</p>}
           <dl className="facts">
-            {material.category && (
+            {material.category_group && (
               <div>
                 <dt>Categoria</dt>
-                <dd>{material.category}</dd>
+                <dd>{categoryLabel(material)}</dd>
               </div>
             )}
             {material.location && (

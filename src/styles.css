@@ -380,6 +380,8 @@ div.alerts:not(:empty) { margin-bottom: 1rem; }
   cursor: pointer;
 }
 .chip:hover { border-color: var(--pine); }
+.chips-sub { margin-top: -0.75rem; padding-left: 0.9rem; border-left: 3px solid var(--signal); }
+.chips-sub .chip { min-height: 32px; padding: 0.2rem 0.8rem; font-size: 0.84rem; }
 .chip[aria-pressed='true'] { background: var(--pine-dark); border-color: var(--pine-dark); color: #fff; }
 .count {
   min-width: 1.5rem;
@@ -630,6 +632,29 @@ div.alerts:not(:empty) { margin-bottom: 1rem; }
 @media (max-width: 640px) {
   .account-row { grid-template-columns: auto minmax(0, 1fr); }
   .account-row > .row { grid-column: 1 / -1; }
+}
+
+/* ---------- Categorias e locais ---------- */
+.picker { display: flex; gap: 0.5rem; }
+.picker select { flex: 1; min-width: 0; }
+.picker .btn { flex: none; font-weight: 600; }
+.inline-edit { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem; background: var(--paper); border-radius: var(--radius-sm); }
+.inline-edit label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; font-weight: 600; }
+.inline-edit .alert { margin: 0; }
+.organize { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.organize .card > .btn { align-self: flex-start; }
+.organize .card > p { margin: 0 0 0.75rem; }
+.organize .card > .alert { margin: 0.75rem 0 0; }
+.tree { margin: 0.85rem 0 0; padding: 0; list-style: none; }
+.tree li { padding: 0.45rem 0 0.45rem calc(var(--depth, 0) * 1.25rem); border-top: 1px dashed var(--line-strong); }
+.tree-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.35rem; }
+.tree-name { display: flex; flex: 1 1 130px; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+.tree-name .muted { font-size: 0.82rem; }
+@media (max-width: 940px) { .organize { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .tree li { padding-left: calc(var(--depth, 0) * 0.8rem); }
+  .tree-name { flex-basis: 100%; }
+  .tree-row { justify-content: flex-start; }
 }
 
 /* ---------- Etiquetas QR ---------- */

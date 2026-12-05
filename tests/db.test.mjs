@@ -45,6 +45,21 @@ for (const file of seguintes) {
       update public.reservations set status = 'approved' where name = 'Aprovada antiga';
     `)
   }
+  if (file.includes('categorias_locais')) {
+    // Texto escrito à mão, com repetidos em maiúsculas e espaços.
+    await db.exec(`
+      update public.materials set category = 'Antiguidades', location = 'Cave' where code = 'ANTIGO';
+      insert into public.materials (code, name, category, location, active)
+      values ('ANTIGO2', 'Outro antigo', ' antiguidades ', 'cave ', false);
+    `)
+  }
+  if (file.includes('grupos_categorias')) {
+    await db.exec(`
+      insert into public.categories (name) values ('Talheres');
+      insert into public.materials (code, name, active, category_id)
+      select 'FACAS', 'Facas', false, id from public.categories where name = 'Talheres';
+    `)
+  }
   await migrate(file)
 }
 
@@ -388,6 +403,138 @@ test('uma reserva aprovada antes desta versão ganha as datas pedidas', async ()
     select pickup_date = start_date as e, return_date = end_date as d
     from reservations where name = 'Aprovada antiga'`)
   assert.deepEqual(r, { e: true, d: true })
+})
+
+const categoria = async (name) =>
+  (await admin('insert into categories (name) values ($1) returning id', [name]))[0].id
+
+const local = async (name, parent = null) =>
+  (await admin('insert into locations (name, parent_id) values ($1, $2) returning id', [name, parent]))[0].id
+
+const rotulos = async (id) =>
+  (await admin('select category_group, category, location from materials where id = $1', [id]))[0]
+
+test('o que estava escrito à mão passa para as listas sem repetidos', async () => {
+  const [a, b] = await admin(
+    `select category_group, location, category_id, location_id from materials
+     where code like 'ANTIGO%' order by code`,
+  )
+  assert.ok(a.category_id && a.location_id)
+  assert.equal(a.category_id, b.category_id)
+  assert.equal(a.location_id, b.location_id)
+  assert.equal(a.category_group.toLowerCase(), 'antiguidades')
+  assert.equal(a.category_group, b.category_group)
+  assert.equal(a.location.toLowerCase(), 'cave')
+})
+
+test('categoria e local do material seguem as listas, com o caminho completo', async () => {
+  const cat = await categoria('Som')
+  const armazem = await local('Armazém')
+  const estante = await local('Estante 2', armazem)
+  const prateleira = await local('Prateleira B', estante)
+  const [m] = await admin(
+    `insert into materials (name, category_id, location_id, category, location)
+     values ('Microfone', $1, $2, 'à mão', 'à mão') returning id`,
+    [cat, prateleira],
+  )
+  assert.deepEqual(await rotulos(m.id), {
+    category_group: 'Som',
+    category: '',
+    location: 'Armazém › Estante 2 › Prateleira B',
+  })
+
+  await admin(`update categories set name = 'Áudio' where id = $1`, [cat])
+  await admin(`update locations set name = 'Armazém Norte' where id = $1`, [armazem])
+  assert.deepEqual(await rotulos(m.id), {
+    category_group: 'Áudio',
+    category: '',
+    location: 'Armazém Norte › Estante 2 › Prateleira B',
+  })
+
+  await admin('update locations set parent_id = null where id = $1', [estante])
+  assert.equal((await rotulos(m.id)).location, 'Estante 2 › Prateleira B')
+
+  await admin('update materials set category_id = null, location_id = null where id = $1', [m.id])
+  assert.deepEqual(await rotulos(m.id), { category_group: '', category: '', location: '' })
+})
+
+test('um local não fica dentro de si próprio e não se apaga o que está em uso', async () => {
+  const sala = await local('Sala')
+  const armario = await local('Armário', sala)
+  const gaveta = await local('Gaveta', armario)
+  const mover = (id, parent) => admin('update locations set parent_id = $2 where id = $1', [id, parent])
+  await assert.rejects(mover(sala, gaveta), /dentro de si próprio/)
+  await assert.rejects(mover(sala, sala), /dentro de si próprio|check constraint/)
+
+  await assert.rejects(local('armário', sala), /duplicate key/)
+  await assert.rejects(local('sala'), /duplicate key/)
+  await local('Armário', gaveta) // o mesmo nome noutro sítio é permitido
+  await assert.rejects(local('A › B'), /check constraint/)
+
+  const cat = await categoria('Ferramentas')
+  await assert.rejects(categoria('FERRAMENTAS'), /duplicate key/)
+  const outra = await local('Vitrina')
+  await admin(`insert into materials (name, category_id, location_id) values ('Serra', $1, $2)`, [cat, outra])
+
+  await assert.rejects(admin('delete from locations where id = $1', [sala]), /foreign key/)
+  await assert.rejects(admin('delete from locations where id = $1', [outra]), /foreign key/)
+  await assert.rejects(admin('delete from categories where id = $1', [cat]), /foreign key/)
+})
+
+test('só o admin vê e altera categorias e locais', async () => {
+  for (const tabela of ['categories', 'locations']) {
+    await assert.rejects(anon(`select * from ${tabela}`), /permission denied/)
+    assert.deepEqual(await user(`select * from ${tabela}`), [])
+    await assert.rejects(user(`insert into ${tabela} (name) values ('x')`), /row-level security/)
+  }
+  await assert.rejects(user('select location_path(gen_random_uuid())'), /permission denied/)
+})
+
+const grupo = async (name) =>
+  (await admin('select id from categories where parent_id is null and name = $1', [name]))[0]?.id
+const dentro = async (name, parent) =>
+  (await admin('insert into categories (name, parent_id) values ($1, $2) returning id', [name, parent]))[0].id
+const moverCategoria = (id, parent) =>
+  admin('update categories set parent_id = $2 where id = $1', [id, parent])
+
+test('os quatro grupos existem e os talheres passam para a cozinha', async () => {
+  for (const name of ['Material de cozinha', 'Comida', 'Material de oficina', 'Material de jogos']) {
+    assert.ok(await grupo(name), name)
+  }
+  const [facas] = await admin(`select category_group, category from materials where code = 'FACAS'`)
+  assert.deepEqual(facas, { category_group: 'Material de cozinha', category: 'Talheres' })
+})
+
+test('as categorias têm só dois níveis', async () => {
+  const cozinha = await grupo('Material de cozinha')
+  const oficina = await grupo('Material de oficina')
+  const panelas = await dentro('Panelas', cozinha)
+
+  await assert.rejects(dentro('Terceiro nível', panelas), /dois níveis/)
+  await assert.rejects(moverCategoria(oficina, panelas), /dois níveis/)
+  await assert.rejects(moverCategoria(cozinha, oficina), /não pode ir para dentro/)
+  await assert.rejects(dentro('panelas', cozinha), /duplicate key/)
+  await dentro('Panelas', oficina) // o mesmo nome noutro grupo é permitido
+})
+
+test('o material acompanha o grupo e a categoria', async () => {
+  const jogos = await grupo('Material de jogos')
+  const comida = await grupo('Comida')
+  const tabuleiro = await dentro('Tabuleiro', jogos)
+  const [m] = await admin(`insert into materials (name, category_id) values ('Xadrez', $1) returning id`, [
+    tabuleiro,
+  ])
+  const par = async () => {
+    const r = await rotulos(m.id)
+    return [r.category_group, r.category]
+  }
+  assert.deepEqual(await par(), ['Material de jogos', 'Tabuleiro'])
+
+  await admin(`update categories set name = 'Jogos' where id = $1`, [jogos])
+  assert.deepEqual(await par(), ['Jogos', 'Tabuleiro'])
+  await moverCategoria(tabuleiro, comida)
+  assert.deepEqual(await par(), ['Comida', 'Tabuleiro'])
+  await assert.rejects(admin('delete from categories where id = $1', [comida]), /foreign key/)
 })
 
 test('material com reservas não se apaga', async () => {

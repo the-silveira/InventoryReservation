@@ -12,12 +12,20 @@ export type Material = {
   code: string
   name: string
   description: string
+  category_id: string | null
+  location_id: string | null
+  /** Preenchidos pela base de dados a partir das listas. */
+  category_group: string
   category: string
   location: string
   total_quantity: number
   image_url: string | null
   active: boolean
 }
+
+/** "Material de cozinha › Talheres" */
+export const categoryLabel = (m: Pick<Material, 'category_group' | 'category'>) =>
+  [m.category_group, m.category].filter(Boolean).join(' › ')
 
 export type Status = 'pending' | 'approved' | 'picked_up' | 'returned' | 'rejected' | 'cancelled'
 

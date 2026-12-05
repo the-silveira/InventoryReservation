@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PlusIcon, SearchIcon } from '../../icons'
-import { supabase, useLoad, type Material } from '../../lib'
+import { categoryLabel, supabase, useLoad, type Material } from '../../lib'
 import { AssetTag, Empty, ErrorBox, Loading, MaterialMedia } from '../../ui'
 import { removeImage } from './MaterialForm'
 
@@ -14,7 +14,7 @@ export default function Materials() {
   )
   const term = search.trim().toLowerCase()
   const shown = (data ?? []).filter((m) =>
-    `${m.name} ${m.code} ${m.category} ${m.location}`.toLowerCase().includes(term),
+    `${m.name} ${m.code} ${categoryLabel(m)} ${m.location}`.toLowerCase().includes(term),
   )
 
   async function remove(m: Material) {
@@ -38,9 +38,14 @@ export default function Materials() {
     <>
       <div className="page-head">
         <h1>Material</h1>
-        <Link to="/admin/material/novo" className="btn btn-primary">
-          <PlusIcon /> Adicionar material
-        </Link>
+        <div className="row">
+          <Link to="/admin/material/organizacao" className="btn">
+            Categorias e locais
+          </Link>
+          <Link to="/admin/material/novo" className="btn btn-primary">
+            <PlusIcon /> Adicionar material
+          </Link>
+        </div>
       </div>
       <label className="search search-compact">
         <SearchIcon />
@@ -71,7 +76,7 @@ export default function Materials() {
                 <AssetTag code={m.code} />
                 {!m.active && <span className="badge">Inativo</span>}
               </span>
-              <span className="muted">{[m.category, m.location].filter(Boolean).join(' · ')}</span>
+              <span className="muted">{[categoryLabel(m), m.location].filter(Boolean).join(' · ')}</span>
             </div>
             <div className="units">
               <strong>{m.total_quantity}</strong>

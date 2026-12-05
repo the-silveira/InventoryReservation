@@ -20,7 +20,12 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 - Reservas: cada pedido abre numa página com todo o material, quantidades e locais.
   Ao aprovar marcam-se a **data de entrega** e a **data de devolução**; depois
   regista-se a entrega e a devolução da reserva inteira. Também se pode recusar ou cancelar.
-- Material: adicionar, editar, apagar, fotografia, quantidade e local.
+- Material: adicionar, editar, apagar, fotografia e quantidade. A categoria e o local
+  escolhem-se de listas guardadas (e podem criar-se na hora).
+- Categorias e locais (botão na página Material): criar, mudar o nome e apagar. As
+  categorias têm dois níveis, grupo › categoria (*Material de cozinha › Talheres*), e
+  o catálogo filtra por ambos. Os locais formam uma árvore, por exemplo *Armazém › Estante 2 › Prateleira B*, e podem
+  mover-se de um sítio para outro.
 - Códigos QR: imprimir etiquetas ou descarregar PNG. Ler o QR com a câmara do
   telemóvel abre a página do material; um administrador com sessão iniciada vê aí
   as reservas em aberto e regista a entrega ou devolução.
@@ -29,13 +34,15 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 ## Instalação
 
 ### 1. Base de dados
-Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes quatro
+Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes seis
 ficheiros, **por esta ordem** e uma única vez cada:
 
 1. [`supabase/migrations/20261205000000_inicial.sql`](supabase/migrations/20261205000000_inicial.sql)
 2. [`supabase/migrations/20261205120000_contas.sql`](supabase/migrations/20261205120000_contas.sql)
 3. [`supabase/migrations/20261205180000_conjuntos.sql`](supabase/migrations/20261205180000_conjuntos.sql)
 4. [`supabase/migrations/20261205200000_datas_entrega.sql`](supabase/migrations/20261205200000_datas_entrega.sql)
+5. [`supabase/migrations/20261205220000_categorias_locais.sql`](supabase/migrations/20261205220000_categorias_locais.sql)
+6. [`supabase/migrations/20261205230000_grupos_categorias.sql`](supabase/migrations/20261205230000_grupos_categorias.sql)
 
 ### 2. Função que cria as contas
 Criar contas exige a chave secreta do projeto, que nunca pode estar no site. Por

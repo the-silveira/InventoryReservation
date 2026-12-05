@@ -13,6 +13,7 @@ import Accounts from './pages/admin/Accounts'
 import AdminLayout from './pages/admin/AdminLayout'
 import Materials from './pages/admin/Materials'
 import MaterialForm from './pages/admin/MaterialForm'
+import Organize from './pages/admin/Organize'
 import QrCodes from './pages/admin/QrCodes'
 import ReservationDetail from './pages/admin/ReservationDetail'
 import Reservations from './pages/admin/Reservations'
@@ -100,6 +101,7 @@ export default function App() {
                 <Route index element={<Reservations />} />
                 <Route path="reservas/:id" element={<ReservationDetail />} />
                 <Route path="material" element={<Materials />} />
+                <Route path="material/organizacao" element={<Organize />} />
                 <Route path="material/novo" element={<MaterialForm key="novo" />} />
                 <Route path="material/:id" element={<MaterialForm />} />
                 <Route path="qr" element={<QrCodes />} />
