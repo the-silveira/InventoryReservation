@@ -1,7 +1,7 @@
 import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth'
 import { DraftProvider, useDraft } from './draft'
-import { BagIcon, TagMark } from './icons'
+import { BagIcon, GridIcon, ListIcon, SlidersIcon, TagMark, UserIcon } from './icons'
 import { configured } from './lib'
 import Catalog from './pages/Catalog'
 import MaterialPage from './pages/MaterialPage'
@@ -39,24 +39,17 @@ function Header() {
   const initial = (profile?.name || session?.user.email || '?').trim()[0].toUpperCase()
 
   return (
-    <header className={session ? 'topbar signed-in' : 'topbar'}>
+    <header className="topbar">
       <div className="topbar-inner">
-        <Link to="/" className="brand" aria-label="Reservas de Material">
+        <Link to="/" className="brand">
           <TagMark />
-          <span className="brand-name">
-            Reservas<span className="brand-long"> de Material</span>
-          </span>
+          Reservas de Material
         </Link>
         <nav>
-          <NavLink to="/" end className="nav-catalog">
+          <NavLink to="/" end>
             Catálogo
           </NavLink>
-          {isActive && (
-            <NavLink to="/pedidos">
-              <span className="brand-long">Os meus </span>
-              <span className="capitalize">pedidos</span>
-            </NavLink>
-          )}
+          {isActive && <NavLink to="/pedidos">Os meus pedidos</NavLink>}
           {isAdmin && <NavLink to="/admin">Backoffice</NavLink>}
           {isActive && count > 0 && (
             <NavLink
@@ -79,6 +72,45 @@ function Header() {
         </nav>
       </div>
     </header>
+  )
+}
+
+/** No telemóvel a navegação fica em baixo, ao alcance do polegar. */
+function BottomNav() {
+  const { loading, session, isActive, isAdmin } = useAuth()
+  const { count } = useDraft()
+  if (loading) return null
+
+  return (
+    <nav className="bottom-nav no-print" aria-label="Principal">
+      <NavLink to="/" end>
+        <GridIcon size={22} />
+        Catálogo
+      </NavLink>
+      {isActive && (
+        <NavLink to="/reserva">
+          <BagIcon size={22} />
+          Reserva
+          {count > 0 && <b>{count}</b>}
+        </NavLink>
+      )}
+      {isActive && (
+        <NavLink to="/pedidos">
+          <ListIcon size={22} />
+          Pedidos
+        </NavLink>
+      )}
+      {isAdmin && (
+        <NavLink to="/admin">
+          <SlidersIcon size={22} />
+          Backoffice
+        </NavLink>
+      )}
+      <NavLink to={session ? '/conta' : '/entrar'}>
+        <UserIcon size={22} />
+        {session ? 'Conta' : 'Entrar'}
+      </NavLink>
+    </nav>
   )
 }
 
@@ -110,6 +142,7 @@ export default function App() {
               <Route path="*" element={<p>Página não encontrada.</p>} />
             </Routes>
           </main>
+          <BottomNav />
         </HashRouter>
       </DraftProvider>
     </AuthProvider>

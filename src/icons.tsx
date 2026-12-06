@@ -70,6 +70,33 @@ export const BagIcon = (p: Props) => (
   </Icon>
 )
 
+export const TrashIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+  </Icon>
+)
+export const GridIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+  </Icon>
+)
+export const ListIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+  </Icon>
+)
+export const SlidersIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6" />
+  </Icon>
+)
+export const UserIcon = (p: Props) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </Icon>
+)
+
 /** A etiqueta de inventário usada como marca do site. */
 export const TagMark = ({ size = 26 }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
