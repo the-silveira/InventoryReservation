@@ -32,6 +32,7 @@ export type Status = 'pending' | 'approved' | 'picked_up' | 'returned' | 'reject
 export type ReservationItem = {
   material_id: string
   quantity: number
+  lost_quantity: number
   material: {
     name: string
     code: string
@@ -60,7 +61,7 @@ export type Reservation = {
 }
 
 export const RESERVATION_SELECT =
-  '*, items:reservation_items(material_id, quantity, material:materials(name, code, location, category, image_url))'
+  '*, items:reservation_items(material_id, quantity, lost_quantity, material:materials(name, code, location, category, image_url))'
 
 /** As datas que contam: as marcadas na aprovação ou, até lá, as pedidas. */
 export const reservationDates = (r: Reservation) => ({

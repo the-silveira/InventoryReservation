@@ -573,6 +573,7 @@ div.alerts:not(:empty) { margin-bottom: 1rem; }
 .actions > .row { justify-content: flex-end; }
 .actions .alert { margin: 0; }
 .approve { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 0.75rem; }
+.approve > p { flex: 1 1 100%; margin: 0; font-size: 0.9rem; }
 .approve label { display: flex; flex: 1 1 170px; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; font-weight: 600; }
 .detail-items { margin-bottom: 1.25rem; padding: 0.25rem 1.25rem; }
 .detail-items li:first-child { border-top: 0; }

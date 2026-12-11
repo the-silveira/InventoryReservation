@@ -537,6 +537,26 @@ test('o material acompanha o grupo e a categoria', async () => {
   await assert.rejects(admin('delete from categories where id = $1', [comida]), /foreign key/)
 })
 
+test('devolver com perdas tira essas unidades do inventário', async () => {
+  const m = await criarMaterial('Bolos', 10)
+  const id = await requestSet([[m, 6]], await day(130), await day(130))
+  await setStatus(id, 'approved')
+  await setStatus(id, 'picked_up')
+  const devolver = (quem, perdas) =>
+    quem('select return_reservation($1, $2::text::jsonb)', [id, JSON.stringify(perdas)])
+
+  await assert.rejects(devolver(user, {}), /Sem permissão/)
+  await devolver(admin, { [m]: 99 }) // acima do pedido: fica limitado às 6 unidades
+  const [r] = await admin(
+    `select r.status, i.lost_quantity as lost, m.total_quantity as total
+     from reservations r join reservation_items i on i.reservation_id = r.id
+     join materials m on m.id = i.material_id where r.id = $1`,
+    [id],
+  )
+  assert.deepEqual(r, { status: 'returned', lost: 6, total: 4 })
+  await assert.rejects(devolver(admin, {}), /já não está entregue/)
+})
+
 test('material com reservas não se apaga', async () => {
   await assert.rejects(admin('delete from materials where id = $1', [material.id]), /foreign key/)
   await admin('delete from materials where id = $1', [hidden.id])

@@ -21,7 +21,8 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 **Backoffice (`#/admin`)**
 - Reservas: cada pedido abre numa página com todo o material, quantidades e locais.
   Ao aprovar marcam-se a **data de entrega** e a **data de devolução**; depois
-  regista-se a entrega e a devolução da reserva inteira. Também se pode recusar ou cancelar.
+  regista-se a entrega e a devolução da reserva inteira. Ao devolver indica-se o que
+  ficou perdido ou foi consumido (comida, por exemplo), que sai do inventário. Também se pode recusar ou cancelar.
 - Material: adicionar, editar, apagar, fotografia e quantidade. A categoria e o local
   escolhem-se de listas guardadas (e podem criar-se na hora).
 - Categorias e locais (botão na página Material): criar, mudar o nome e apagar. As
@@ -36,7 +37,7 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 ## Instalação
 
 ### 1. Base de dados
-Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes seis
+Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes sete
 ficheiros, **por esta ordem** e uma única vez cada:
 
 1. [`supabase/migrations/20261205000000_inicial.sql`](supabase/migrations/20261205000000_inicial.sql)
@@ -45,6 +46,7 @@ ficheiros, **por esta ordem** e uma única vez cada:
 4. [`supabase/migrations/20261205200000_datas_entrega.sql`](supabase/migrations/20261205200000_datas_entrega.sql)
 5. [`supabase/migrations/20261205220000_categorias_locais.sql`](supabase/migrations/20261205220000_categorias_locais.sql)
 6. [`supabase/migrations/20261205230000_grupos_categorias.sql`](supabase/migrations/20261205230000_grupos_categorias.sql)
+7. [`supabase/migrations/20261209100000_perdas.sql`](supabase/migrations/20261209100000_perdas.sql)
 
 ### 2. Função que cria as contas
 Criar contas exige a chave secreta do projeto, que nunca pode estar no site. Por

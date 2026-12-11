@@ -190,11 +190,12 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 
 type Props = { reservation: Reservation; onChange: () => void }
 
-/** Botões do estado atual. Aprovar pede as datas de entrega e de devolução. */
+/** Botões do estado atual. Aprovar pede as datas; devolver pede o que ficou perdido ou foi consumido. */
 export function ReservationActions({ reservation: r, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [approving, setApproving] = useState(false)
+  const [returning, setReturning] = useState(false)
 
   async function save(changes: Partial<Reservation>) {
     setBusy(true)
@@ -215,10 +216,22 @@ export function ReservationActions({ reservation: r, onChange }: Props) {
     }
   }
 
+  async function giveBack(lost: Record<string, number>) {
+    setBusy(true)
+    setError('')
+    const { error } = await supabase.rpc('return_reservation', { p_id: r.id, p_lost: lost })
+    setBusy(false)
+    if (error) setError(error.message)
+    else {
+      setReturning(false)
+      onChange()
+    }
+  }
+
   function choose(next: Status, label: string, danger?: boolean) {
-    if (next === 'approved') {
+    if (next === 'approved' || next === 'returned') {
       setError('')
-      return setApproving(true)
+      return next === 'approved' ? setApproving(true) : setReturning(true)
     }
     if (danger && !window.confirm(`${label} a reserva "${r.name}" de ${r.requester_name}?`)) return
     save({ status: next })
@@ -239,6 +252,13 @@ export function ReservationActions({ reservation: r, onChange }: Props) {
             save({ status: 'approved', pickup_date, return_date })
           }
         />
+      ) : returning && r.status === 'picked_up' ? (
+        <ReturnForm
+          reservation={r}
+          busy={busy}
+          onCancel={() => setReturning(false)}
+          onConfirm={giveBack}
+        />
       ) : (
         <div className="row">
           {available.map((a) => (
@@ -254,6 +274,61 @@ export function ReservationActions({ reservation: r, onChange }: Props) {
         </div>
       )}
     </div>
+  )
+}
+
+function ReturnForm({
+  reservation: r,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  reservation: Reservation
+  busy: boolean
+  onConfirm: (lost: Record<string, number>) => void
+  onCancel: () => void
+}) {
+  const [lost, setLost] = useState<Record<string, number>>({})
+
+  return (
+    <form
+      className="approve"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onConfirm(lost)
+      }}
+    >
+      <p className="muted">
+        O que não volta, perdido ou consumido (por exemplo, comida), sai do inventário.
+      </p>
+      {r.items.map((i) => (
+        <label key={i.material_id}>
+          {i.material?.name ?? 'Material'} ({i.quantity} entregues)
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={i.quantity}
+            placeholder="Perdidas ou consumidas: 0"
+            value={lost[i.material_id] ?? ''}
+            onChange={(e) =>
+              setLost({
+                ...lost,
+                [i.material_id]: Math.min(Math.max(e.target.valueAsNumber || 0, 0), i.quantity),
+              })
+            }
+          />
+        </label>
+      ))}
+      <div className="row">
+        <button type="button" className="btn btn-sm" onClick={onCancel}>
+          Voltar
+        </button>
+        <button className="btn btn-sm btn-primary" disabled={busy}>
+          {busy ? 'A registar…' : 'Confirmar devolução'}
+        </button>
+      </div>
+    </form>
   )
 }
 

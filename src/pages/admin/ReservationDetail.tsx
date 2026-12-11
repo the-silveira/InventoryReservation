@@ -96,7 +96,7 @@ export default function ReservationDetail() {
         {plural(items.length, 'material', 'materiais')} · {plural(units, 'unidade', 'unidades')}
       </h2>
       <ul className="card draft-list detail-items">
-        {items.map(({ material_id, quantity, material }) => (
+        {items.map(({ material_id, quantity, lost_quantity, material }) => (
           <li key={material_id} className="draft-row">
             <MaterialMedia
               material={material ?? { name: 'Material', category: '', image_url: null }}
@@ -111,6 +111,7 @@ export default function ReservationDetail() {
               )}
               {material && <AssetTag code={material.code} />}
               {material?.location && <span className="muted">Local: {material.location}</span>}
+              {lost_quantity > 0 && <span className="short">Perdido ou consumido: {lost_quantity}</span>}
             </div>
             <span className="quantity">{quantity} ×</span>
           </li>
