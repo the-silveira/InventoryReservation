@@ -13,6 +13,13 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 - Para pedir material é preciso entrar.
 - **Quantidades no catálogo**: depois de adicionar, o cartão mostra − e +, e o número
   pode ser escrito. No telemóvel a navegação fica numa barra em baixo.
+- **Abas por tipo**: Cozinha, Jogos, Acampamento, Oficina e Comida (e Outros, se houver
+  material noutros grupos). Cada aba apanha os grupos cujo nome contém essa palavra. A
+  procura percorre todas as abas e a mesma reserva junta material de todas.
+- **Garrafeira**: página à parte, mais formal, para bebidas alcoólicas. Só aparece no menu
+  a quem tem permissão (dada em **Backoffice → Contas**) e aos administradores. A base de
+  dados esconde este material a todos os outros e não os deixa pedi-lo. O material entra
+  na garrafeira quando é posto no grupo *Garrafeira*, que não pode mudar de nome.
 - **Reservas em conjunto**: junta-se material do catálogo (ou da página de cada
   material), dá-se um nome à reserva, escolhem-se as datas de início e fim e envia-se.
 - **Os meus pedidos**: cada pessoa vê só os seus e o estado de cada um.
@@ -32,12 +39,13 @@ Site de reservas de material com backoffice, contas, códigos QR e base de dados
 - Códigos QR: imprimir etiquetas ou descarregar PNG. Ler o QR com a câmara do
   telemóvel abre a página do material; um administrador com sessão iniciada vê aí
   as reservas em aberto e regista a entrega ou devolução.
-- Contas: criar, desativar, reativar e definir uma nova palavra-passe.
+- Contas: criar, desativar, reativar, definir uma nova palavra-passe e dar ou tirar
+  acesso à garrafeira.
 
 ## Instalação
 
 ### 1. Base de dados
-Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes sete
+Em <https://supabase.com>, crie um projeto. No **SQL Editor**, corra estes oito
 ficheiros, **por esta ordem** e uma única vez cada:
 
 1. [`supabase/migrations/20261205000000_inicial.sql`](supabase/migrations/20261205000000_inicial.sql)
@@ -47,6 +55,7 @@ ficheiros, **por esta ordem** e uma única vez cada:
 5. [`supabase/migrations/20261205220000_categorias_locais.sql`](supabase/migrations/20261205220000_categorias_locais.sql)
 6. [`supabase/migrations/20261205230000_grupos_categorias.sql`](supabase/migrations/20261205230000_grupos_categorias.sql)
 7. [`supabase/migrations/20261209100000_perdas.sql`](supabase/migrations/20261209100000_perdas.sql)
+8. [`supabase/migrations/20261219100000_garrafeira.sql`](supabase/migrations/20261219100000_garrafeira.sql)
 
 ### 2. Função que cria as contas
 Criar contas exige a chave secreta do projeto, que nunca pode estar no site. Por

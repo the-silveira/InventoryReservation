@@ -9,6 +9,7 @@ type Auth = {
   profile: Profile | null
   isActive: boolean
   isAdmin: boolean
+  hasGarrafeira: boolean
 }
 
 const AuthContext = createContext<Auth>({
@@ -17,6 +18,7 @@ const AuthContext = createContext<Auth>({
   profile: null,
   isActive: false,
   isAdmin: false,
+  hasGarrafeira: false,
 })
 
 export const useAuth = () => useContext(AuthContext)
@@ -59,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         isActive,
         isAdmin: isActive && profile?.role === 'admin',
+        hasGarrafeira: isActive && (profile?.role === 'admin' || profile?.garrafeira === true),
       }}
     >
       {children}

@@ -455,6 +455,64 @@ div.alerts:not(:empty) { margin-bottom: 1rem; }
 .media img { width: 100%; height: 100%; object-fit: cover; }
 .media > span { font: 800 3.4rem var(--font-display); color: rgb(18 32 28 / 0.28); }
 
+/* Abas por tipo de material */
+.type-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1.25rem; padding: 0.3rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.type-tab {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  font: 700 0.95rem var(--font-display);
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.type-tab:hover { color: var(--ink); background: var(--pine-soft); }
+.type-tab[aria-pressed='true'] { background: var(--pine-dark); color: #fff; }
+.type-tab-cellar { color: var(--wine); font-family: var(--font-formal); letter-spacing: 0.04em; }
+.type-tab-cellar:hover { color: var(--wine); background: var(--ivory); }
+.draft-group { padding: 1rem 0 0.35rem; font: 700 0.8rem var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pine); }
+.draft-group + .draft-row { border-top-style: solid; }
+.badge-cellar { background: var(--ivory); color: var(--wine); }
+
+/* Garrafeira: mais sóbria e formal que o resto do catálogo. */
+:root {
+  --wine: #5b1a2b;
+  --wine-dark: #2b0c15;
+  --gold: #b8955a;
+  --ivory: #f8f3ea;
+  --font-formal: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+.cellar-head {
+  margin-bottom: 1.5rem;
+  padding: clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem);
+  background: linear-gradient(160deg, var(--wine) 0%, var(--wine-dark) 100%);
+  color: var(--ivory);
+  border-radius: 6px;
+  outline: 1px solid var(--gold);
+  outline-offset: -10px;
+  text-align: center;
+}
+.cellar-eyebrow { display: block; margin-bottom: 0.6rem; color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; }
+.cellar-head h1 { margin: 0 0 0.75rem; font: 400 clamp(2.2rem, 6vw, 3.4rem)/1.1 var(--font-formal); letter-spacing: 0.06em; }
+.cellar-head h1::after { content: ''; display: block; width: 64px; height: 1px; margin: 0.9rem auto 0; background: var(--gold); }
+.cellar-head p { max-width: 52ch; margin: 0 auto; color: #e6d9c6; font-family: var(--font-formal); font-size: 1.05rem; }
+.cellar .chip { font-family: var(--font-formal); border-radius: 4px; }
+.cellar .chip[aria-pressed='true'] { background: var(--wine); border-color: var(--wine); }
+.cellar .material-card { background: var(--ivory); border-color: #e4d8c4; border-radius: 6px; }
+.cellar .material-card.in-draft { border-color: var(--wine); box-shadow: 0 0 0 1px var(--wine); }
+.cellar .card-body strong { font: 400 1.25rem/1.2 var(--font-formal); letter-spacing: 0.01em; }
+.cellar .card-foot { border-top: 1px solid #e4d8c4; }
+.cellar .card-foot a { color: var(--wine); }
+.cellar .draft-bar { background: var(--wine-dark); border-radius: 6px; }
+.cellar .draft-bar .btn-primary { background: var(--gold); border-color: var(--gold); color: #1f0a10; border-radius: 4px; }
+
 /* ---------- Página de material ---------- */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 2rem; align-items: start; }
 .media-large { aspect-ratio: 16 / 10; border-radius: var(--radius); margin-bottom: 1.25rem; }
@@ -723,6 +781,8 @@ div.alerts:not(:empty) { margin-bottom: 1rem; }
   .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem 1rem; padding: 2px 1rem; scrollbar-width: none; }
   .chip { flex: none; }
   .chips-sub { margin-top: -0.5rem; border-left: 0; }
+  .type-tabs { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem 1rem; padding: 0.3rem 1rem; border-radius: 0; border-inline: 0; scrollbar-width: none; }
+  .type-tab { flex: none; }
 
   /* Catálogo em lista compacta. */
   .hero { margin-bottom: 1rem; padding: 1.1rem; border-radius: 20px; }

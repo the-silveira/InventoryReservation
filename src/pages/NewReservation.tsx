@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { useDraft } from '../draft'
 import { ArrowLeftIcon, PlusIcon } from '../icons'
 import {
+  ALL_TABS,
   supabase,
+  tabOf,
   todayISO,
   useAvailability,
   useLoad,
@@ -12,6 +14,11 @@ import {
   type Profile,
 } from '../lib'
 import { AssetTag, ErrorBox, Loading, MaterialMedia, Stepper } from '../ui'
+
+const tabIndex = (slug: string) => {
+  const i = ALL_TABS.findIndex((t) => t.slug === slug)
+  return i < 0 ? ALL_TABS.length : i
+}
 
 export default function NewReservation() {
   const { loading, session, profile, isActive } = useAuth()
@@ -47,7 +54,13 @@ function Form({ profile }: { profile: Profile }) {
       material: materials.data?.find((m) => m.id === id && m.active),
       available: availability.data?.[id],
     }))
-    .sort((a, b) => (a.material?.name ?? '').localeCompare(b.material?.name ?? ''))
+    .map((r) => ({ ...r, tab: r.material ? tabOf(r.material) : '' }))
+    // Agrupado pela ordem das abas; o que já não existe fica no fim.
+    .sort(
+      (a, b) =>
+        tabIndex(a.tab) - tabIndex(b.tab) ||
+        (a.material?.name ?? '').localeCompare(b.material?.name ?? ''),
+    )
 
   const ready =
     ids.length > 0 &&
@@ -130,46 +143,54 @@ function Form({ profile }: { profile: Profile }) {
 
           <ul className="draft-list">
             {materials.data &&
-              rows.map(({ id, quantity, material, available }) => (
-                <li key={id} className="draft-row">
-                  {material ? (
-                    <>
-                      <MaterialMedia material={material} />
-                      <div className="draft-info">
-                        <strong>{material.name}</strong>
-                        <AssetTag code={material.code} />
-                        {available !== undefined && (
-                          <span className={quantity > available ? 'short' : 'muted'}>
-                            {available === 0
-                              ? 'Sem unidades nestas datas'
-                              : quantity > available
-                                ? `Só há ${available} nestas datas`
-                                : `${available} disponíveis nestas datas`}
-                          </span>
-                        )}
-                      </div>
-                      <Stepper
-                        label={`Unidades de ${material.name}`}
-                        value={quantity}
-                        max={available || material.total_quantity}
-                        onChange={(n) => setQuantity(id, n)}
-                      />
-                    </>
-                  ) : (
-                    <div className="draft-info short">
-                      {materials.loading
-                        ? 'A carregar…'
-                        : 'Este material já não está disponível. Retire-o para continuar.'}
-                    </div>
+              rows.map(({ id, quantity, material, available, tab }, i) => (
+                <Fragment key={id}>
+                  {tab && tab !== rows[i - 1]?.tab && (
+                    <li className="draft-group">
+                      {ALL_TABS.find((t) => t.slug === tab)?.label}
+                      <span className="muted"> · {rows.filter((r) => r.tab === tab).length}</span>
+                    </li>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger"
-                    onClick={() => setQuantity(id, 0)}
-                  >
-                    Retirar
-                  </button>
-                </li>
+                  <li className="draft-row">
+                    {material ? (
+                      <>
+                        <MaterialMedia material={material} />
+                        <div className="draft-info">
+                          <strong>{material.name}</strong>
+                          <AssetTag code={material.code} />
+                          {available !== undefined && (
+                            <span className={quantity > available ? 'short' : 'muted'}>
+                              {available === 0
+                                ? 'Sem unidades nestas datas'
+                                : quantity > available
+                                  ? `Só há ${available} nestas datas`
+                                  : `${available} disponíveis nestas datas`}
+                            </span>
+                          )}
+                        </div>
+                        <Stepper
+                          label={`Unidades de ${material.name}`}
+                          value={quantity}
+                          max={available || material.total_quantity}
+                          onChange={(n) => setQuantity(id, n)}
+                        />
+                      </>
+                    ) : (
+                      <div className="draft-info short">
+                        {materials.loading
+                          ? 'A carregar…'
+                          : 'Este material já não está disponível. Retire-o para continuar.'}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setQuantity(id, 0)}
+                    >
+                      Retirar
+                    </button>
+                  </li>
+                </Fragment>
               ))}
           </ul>
 

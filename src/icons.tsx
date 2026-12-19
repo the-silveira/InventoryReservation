@@ -98,6 +98,11 @@ export const UserIcon = (p: Props) => (
 )
 
 /** A etiqueta de inventário usada como marca do site. */
+export const GlassIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M7 3h10v4a5 5 0 0 1-10 0V3zM7 7h10M12 12v8M8 21h8" />
+  </Icon>
+)
 export const TagMark = ({ size = 26 }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
     <path

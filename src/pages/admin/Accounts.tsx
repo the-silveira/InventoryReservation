@@ -52,6 +52,18 @@ export default function Accounts() {
     else list.reload()
   }
 
+  async function setGarrafeira(p: Profile, garrafeira: boolean) {
+    setBusy(p.user_id)
+    setError('')
+    const { error } = await supabase.rpc('admin_set_garrafeira', {
+      p_user_id: p.user_id,
+      p_garrafeira: garrafeira,
+    })
+    setBusy('')
+    if (error) setError(error.message)
+    else list.reload()
+  }
+
   return (
     <>
       <div className="page-head">
@@ -111,11 +123,22 @@ export default function Accounts() {
                 <span className={p.role === 'admin' ? 'badge badge-approved' : 'badge'}>
                   {roleLabel[p.role]}
                 </span>
+                {p.role === 'user' && p.garrafeira && <span className="badge badge-cellar">Garrafeira</span>}
                 {!p.active && <span className="badge badge-rejected">Desativada</span>}
               </span>
             </div>
             {p.user_id !== me?.user_id && (
               <div className="row">
+                {p.role === 'user' && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={busy === p.user_id}
+                    aria-pressed={p.garrafeira}
+                    onClick={() => setGarrafeira(p, !p.garrafeira)}
+                  >
+                    {p.garrafeira ? 'Tirar acesso à garrafeira' : 'Dar acesso à garrafeira'}
+                  </button>
+                )}
                 <button
                   className="btn btn-sm"
                   disabled={busy === p.user_id}
