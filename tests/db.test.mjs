@@ -557,6 +557,39 @@ test('devolver com perdas tira essas unidades do inventário', async () => {
   await assert.rejects(devolver(admin, {}), /já não está entregue/)
 })
 
+test('a garrafeira só aparece a quem tem permissão', async () => {
+  const garrafeira = await grupo('Garrafeira')
+  assert.ok(await grupo('Material de acampamento'))
+  const [vinho] = await admin(
+    `insert into materials (name, total_quantity, category_id) values ('Vinho tinto', 6, $1) returning id`,
+    [garrafeira],
+  )
+  const ve = async (who) => (await who('select id from materials where id = $1', [vinho.id])).length
+  const livres = async (who, d) =>
+    (await who('select get_availability($1, $2, $2) as n', [vinho.id, d]))[0].n
+  const d = await day(140)
+
+  assert.equal(await ve(anon), 0)
+  assert.equal(await ve(user2), 0)
+  assert.equal(await ve(admin), 1)
+  assert.equal(await livres(user2, d), 0)
+  await assert.rejects(requestSet([[vinho.id, 1]], d, d, user2), /suficientes|disponível/)
+  await assert.rejects(user2('select admin_set_garrafeira($1, true)', [USER2]), /Sem permissão/)
+
+  await admin('select admin_set_garrafeira($1, true)', [USER2])
+  assert.equal(await ve(user2), 1)
+  assert.equal(await livres(user2, d), 6)
+  // Testes anteriores deixam esta conta no limite de pedidos pendentes.
+  await admin(`update reservations set status = 'cancelled' where user_id = $1 and status = 'pending'`, [USER2])
+  await requestSet([[vinho.id, 2]], d, d, user2)
+  assert.equal(await ve(user), 0) // a permissão é de cada conta
+
+  await assert.rejects(
+    admin(`update categories set name = 'Bebidas' where id = $1`, [garrafeira]),
+    /não pode mudar/,
+  )
+})
+
 test('material com reservas não se apaga', async () => {
   await assert.rejects(admin('delete from materials where id = $1', [material.id]), /foreign key/)
   await admin('delete from materials where id = $1', [hidden.id])

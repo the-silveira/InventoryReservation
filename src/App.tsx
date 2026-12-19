@@ -1,9 +1,10 @@
 import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth'
 import { DraftProvider, useDraft } from './draft'
-import { BagIcon, GridIcon, ListIcon, SlidersIcon, TagMark, UserIcon } from './icons'
+import { BagIcon, GlassIcon, GridIcon, ListIcon, SlidersIcon, TagMark, UserIcon } from './icons'
 import { configured } from './lib'
 import Catalog from './pages/Catalog'
+import Garrafeira from './pages/Garrafeira'
 import MaterialPage from './pages/MaterialPage'
 import Account from './pages/Account'
 import LoginPage from './pages/Login'
@@ -34,7 +35,7 @@ function Setup() {
 }
 
 function Header() {
-  const { loading, session, profile, isActive, isAdmin } = useAuth()
+  const { loading, session, profile, isActive, isAdmin, hasGarrafeira } = useAuth()
   const { count } = useDraft()
   const initial = (profile?.name || session?.user.email || '?').trim()[0].toUpperCase()
 
@@ -49,6 +50,7 @@ function Header() {
           <NavLink to="/" end>
             Catálogo
           </NavLink>
+          {hasGarrafeira && <NavLink to="/garrafeira">Garrafeira</NavLink>}
           {isActive && <NavLink to="/pedidos">Os meus pedidos</NavLink>}
           {isAdmin && <NavLink to="/admin">Backoffice</NavLink>}
           {isActive && count > 0 && (
@@ -77,7 +79,7 @@ function Header() {
 
 /** No telemóvel a navegação fica em baixo, ao alcance do polegar. */
 function BottomNav() {
-  const { loading, session, isActive, isAdmin } = useAuth()
+  const { loading, session, isActive, isAdmin, hasGarrafeira } = useAuth()
   const { count } = useDraft()
   if (loading) return null
 
@@ -92,6 +94,12 @@ function BottomNav() {
           <BagIcon size={22} />
           Reserva
           {count > 0 && <b>{count}</b>}
+        </NavLink>
+      )}
+      {hasGarrafeira && (
+        <NavLink to="/garrafeira">
+          <GlassIcon size={22} />
+          Garrafeira
         </NavLink>
       )}
       {isActive && (
@@ -124,6 +132,7 @@ export default function App() {
           <main className="container">
             <Routes>
               <Route path="/" element={<Catalog />} />
+              <Route path="/garrafeira" element={<Garrafeira />} />
               <Route path="/material/:code" element={<MaterialPage />} />
               <Route path="/entrar" element={<LoginPage />} />
               <Route path="/reserva" element={<NewReservation />} />

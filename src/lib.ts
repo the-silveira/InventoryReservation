@@ -23,6 +23,26 @@ export type Material = {
   active: boolean
 }
 
+/** Abas do catálogo; cada uma apanha os grupos cujo nome contém o slug. */
+export const TABS = [
+  { slug: 'cozinha', label: 'Cozinha' },
+  { slug: 'jogos', label: 'Jogos' },
+  { slug: 'acampamento', label: 'Acampamento' },
+  { slug: 'oficina', label: 'Oficina' },
+  { slug: 'comida', label: 'Comida' },
+] as const
+export const OTHER_TAB = { slug: 'outros', label: 'Outros' } as const
+export const GARRAFEIRA_TAB = { slug: 'garrafeira', label: 'Garrafeira' } as const
+/** Pela ordem em que aparecem; a garrafeira fica à parte. */
+export const ALL_TABS = [...TABS, OTHER_TAB, GARRAFEIRA_TAB]
+
+export function tabOf(m: Pick<Material, 'category_group'>): string {
+  const group = m.category_group.toLowerCase()
+  // Igual à regra da base de dados (migração garrafeira).
+  if (group === 'garrafeira') return GARRAFEIRA_TAB.slug
+  return TABS.find((t) => group.includes(t.slug))?.slug ?? OTHER_TAB.slug
+}
+
 /** "Material de cozinha › Talheres" */
 export const categoryLabel = (m: Pick<Material, 'category_group' | 'category'>) =>
   [m.category_group, m.category].filter(Boolean).join(' › ')
@@ -79,6 +99,8 @@ export type Profile = {
   phone: string
   role: 'admin' | 'user'
   active: boolean
+  /** Pode ver e pedir o que está na garrafeira (os administradores podem sempre). */
+  garrafeira: boolean
 }
 
 export const roleLabel: Record<Profile['role'], string> = {

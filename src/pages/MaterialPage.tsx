@@ -5,8 +5,10 @@ import { ArrowLeftIcon } from '../icons'
 import {
   categoryLabel,
   formatDate,
+  GARRAFEIRA_TAB,
   RESERVATION_SELECT,
   supabase,
+  tabOf,
   useAvailability,
   useLoad,
   type Material,
@@ -24,10 +26,10 @@ import {
 
 export default function MaterialPage() {
   const { code = '' } = useParams()
-  const { isAdmin } = useAuth()
+  const { isAdmin, hasGarrafeira } = useAuth()
   const { data: material, error, loading } = useLoad<Material>(
     () => supabase.from('materials').select('*').eq('code', code).maybeSingle(),
-    [code, isAdmin],
+    [code, isAdmin, hasGarrafeira],
   )
 
   if (loading && !material) return <Loading />
@@ -42,9 +44,15 @@ export default function MaterialPage() {
 
   return (
     <>
-      <Link to="/" className="back">
-        <ArrowLeftIcon size={16} /> Catálogo
-      </Link>
+      {tabOf(material) === GARRAFEIRA_TAB.slug ? (
+        <Link to="/garrafeira" className="back">
+          <ArrowLeftIcon size={16} /> Garrafeira
+        </Link>
+      ) : (
+        <Link to={`/?aba=${tabOf(material)}`} className="back">
+          <ArrowLeftIcon size={16} /> Catálogo
+        </Link>
+      )}
 
       {/* No topo: quem lê o QR para entregar ou receber vê logo os botões. */}
       {isAdmin && <OpenReservations materialId={material.id} />}
